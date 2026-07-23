@@ -26,6 +26,14 @@ interface RecentNotesSettings {
 	thumbnailProperty: string;
 	thumbnailPosition: 'left' | 'right';
 	pageStepSize: number;
+	displayNameMode: DisplayNameMode;
+}
+
+enum DisplayNameMode {
+	Filename = "filename",
+	Alias = "alias",
+	Title = "title",
+	Smart = "smart",
 }
 
 const DEFAULT_SETTINGS: RecentNotesSettings = {
@@ -52,7 +60,8 @@ const DEFAULT_SETTINGS: RecentNotesSettings = {
 	showThumbnail: true,
 	thumbnailProperty: 'image',
 	thumbnailPosition: 'right',
-	pageStepSize: 10
+	pageStepSize: 10,
+	displayNameMode: DisplayNameMode.Filename
 }
 
 // Insert localization translations
@@ -1954,29 +1963,78 @@ class RecentNotesView extends ItemView {
 		// Remove density setting from body when view is closed
 		document.body.removeAttribute('data-recent-notes-density');
 	}
+	private getTitle(file: TFile): string | undefined {
+		const metadata = this.app.metadataCache.getFileCache(file);
+		const title = metadata?.frontmatter?.title;
 
+		if (typeof title === "string" && title.trim().length > 0) {
+			return title;
+		}
+
+		return undefined;
+	}
+	private getFirstAlias(file: TFile): string | undefined {
+		const metadata = this.app.metadataCache.getFileCache(file);
+		const aliases = metadata?.frontmatter?.aliases;
+
+		// aliases:
+		//   - Alias One
+		//   - Alias Two
+		if (Array.isArray(aliases) && aliases.length > 0) {
+			const firstAlias = aliases[0];
+
+			if (typeof firstAlias === "string" && firstAlias.trim().length > 0) {
+				return firstAlias;
+			}
+		}
+
+		// aliases: Alias One
+		if (typeof aliases === "string" && aliases.trim().length > 0) {
+			return aliases;
+		}
+
+		return undefined;
+	}
 	private getFileDisplayName(file: TFile): string {
-		// For non-markdown files, just return the basename
-		if (file.extension !== 'md') {
-			return file.basename;
+		switch (this.plugin.settings.displayNameMode) {
+			case DisplayNameMode.Alias: {
+				const alias = this.getFirstAlias(file);
+				if (alias) return alias;
+				break;
+			}
+
+			case DisplayNameMode.Title: {
+				const title = this.getTitle(file);
+				if (title) return title;
+				break;
+			}
+
+			case DisplayNameMode.Smart: {
+				const alias = this.getFirstAlias(file);
+				if (alias) return alias;
+
+				const title = this.getTitle(file);
+				if (title) return title;
+
+				break;
+			}
+
+			case DisplayNameMode.Filename:
+			default:
+				break;
 		}
 
-		// For markdown files, check if there's a title in frontmatter
-		const fileMetadata = this.app.metadataCache.getFileCache(file);
-		if (fileMetadata && fileMetadata.frontmatter && fileMetadata.frontmatter.title) {
-			return fileMetadata.frontmatter.title;
-		}
+		// Keep the existing daily note handling.
+		const dailyNoteDate = moment(file.basename, "YYYY-MM-DD", true);
 
-		// For daily notes (YYYY-MM-DD format), append a relative date label
-		const dailyNoteDate = moment(file.basename, 'YYYY-MM-DD', true);
 		if (dailyNoteDate.isValid()) {
 			const label = this.getRelativeDateLabel(dailyNoteDate);
+
 			if (label) {
 				return `${file.basename} (${label})`;
 			}
 		}
 
-		// Default to basename if no title in frontmatter
 		return file.basename;
 	}
 
@@ -2213,6 +2271,24 @@ class RecentNotesSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		containerEl.empty();
 
+		new Setting(containerEl)
+			.setName("Display note name as")
+			.setDesc("Choose which note name should be displayed.")
+			.addDropdown(dropdown => dropdown
+				.addOption(DisplayNameMode.Filename, "Filename")
+				.addOption(DisplayNameMode.Alias, "First alias")
+				.addOption(DisplayNameMode.Title, "Title property")
+				.addOption(DisplayNameMode.Smart, "Smart (Alias → Title → Filename)")
+				.setValue(this.plugin.settings.displayNameMode)
+				.onChange(async (value) => {
+					this.plugin.settings.displayNameMode = value as DisplayNameMode;
+
+					await this.plugin.saveSettings();
+
+					if (this.plugin.view) {
+						await this.plugin.view.refreshView();
+					}
+				}));
 		new Setting(containerEl)
 			.setName(this.plugin.translate('dateFormat'))
 			.setDesc(this.plugin.translate('dateFormatDesc'))
