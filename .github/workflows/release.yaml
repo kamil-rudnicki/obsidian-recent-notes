@@ -9,18 +9,37 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    permissions:
+      # Create the draft release
+      contents: write
+      # Sign and store the build provenance attestation
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Use Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
-          node-version: "18.x"
+          node-version: "24.x"
+          cache: npm
 
       - name: Build plugin
         run: |
-          npm install
+          npm ci
+          npm run lint
           npm run build
+
+      # Lets users and the Obsidian plugin scanner verify that the release files were built from this repository
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
 
       - name: Create release
         env:
