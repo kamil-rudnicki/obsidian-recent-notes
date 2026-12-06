@@ -12,6 +12,7 @@ interface RecentNotesSettings {
 	showCanvasFiles: boolean;
 	showCSVFiles: boolean;
 	showBaseFiles: boolean;
+	additionalExtensions: string[];
 	excludedFolders: string[];
 	excludedFiles: string[];
 	excludedTags: string[];
@@ -41,6 +42,7 @@ const DEFAULT_SETTINGS: RecentNotesSettings = {
 	showCanvasFiles: true,
 	showCSVFiles: true,
 	showBaseFiles: true,
+	additionalExtensions: [],
 	excludedFolders: [],
 	excludedFiles: [],
 	excludedTags: [],
@@ -110,6 +112,8 @@ const LOCALES: Record<string, Record<string, string>> = {
 		showTimeDesc: "Show modification time next to files",
 		showFolderName: "Show folder name",
 		showFolderNameDesc: "Show the folder path underneath the note title",
+		additionalExtensions: "Other file extensions",
+		additionalExtensionsDesc: "Show files with these extensions too (one per line), for example html. Files that Obsidian opens as Markdown (for example .qmd through a plugin) show with the Markdown files.",
 		boldTitles: "Bold note titles",
 		boldTitlesDesc: "Show note titles in bold. Turn off to show them like files in the file explorer.",
 		excludedFolders: "Excluded folders",
@@ -302,6 +306,8 @@ const LOCALES: Record<string, Record<string, string>> = {
 		showTimeDesc: "Änderungszeitpunkt neben den Dateien anzeigen",
 		showFolderName: "Ordnername anzeigen",
 		showFolderNameDesc: "Den Ordnerpfad unter dem Notiztitel anzeigen",
+		additionalExtensions: "Weitere Dateiendungen",
+		additionalExtensionsDesc: "Dateien mit diesen Endungen ebenfalls anzeigen (eine pro Zeile), zum Beispiel html. Dateien, die Obsidian als Markdown öffnet (zum Beispiel .qmd über ein Plugin), werden mit den Markdown-Dateien angezeigt.",
 		boldTitles: "Notiztitel fett",
 		boldTitlesDesc: "Notiztitel fett anzeigen. Ausschalten, um sie wie Dateien im Datei-Explorer anzuzeigen.",
 		excludedFolders: "Ausgeschlossene Ordner",
@@ -652,6 +658,11 @@ function matchesExcludedFile(file: TFile, entry: string): boolean {
 	return target === excluded || target === `${excluded}.${file.extension.toLowerCase()}`;
 }
 
+// Extensions match with or without a leading "." or "*.", in any case.
+function normalizeExtension(entry: string): string {
+	return entry.trim().replace(/^\*?\./, '').toLowerCase();
+}
+
 // Tags match with or without "#".
 function normalizeTag(tag: string): string {
 	return tag.trim().replace(/^#/, '').toLowerCase();
@@ -837,7 +848,7 @@ class RecentNotesView extends ItemView {
 		if (leaf) {
 			await leaf.openFile(file, { active: !keepFocus });
 			
-			if (file.extension !== 'md') {
+			if (!this.isMarkdownFile(file)) {
 				window.setTimeout(() => {
 					this.debouncedRefresh();
 				}, 50);
@@ -882,6 +893,16 @@ class RecentNotesView extends ItemView {
 		}, 20);
 	};
 
+	// True for files that Obsidian opens in its Markdown view: .md, and extensions that other plugins
+	// register for Markdown (for example .qmd). The view registry is not in the public API,
+	// so without it only .md counts.
+	private isMarkdownFile(file: TFile): boolean {
+		const ext = file.extension.toLowerCase();
+		if (ext === 'md') return true;
+		const viewRegistry = (this.app as App & { viewRegistry?: { getTypeByExtension?: (extension: string) => string | undefined } }).viewRegistry;
+		return viewRegistry?.getTypeByExtension?.(ext) === 'markdown';
+	}
+
 	private shouldRefreshForFile(file: TFile | null): boolean {
 		if (!file) return false;
 		// Removed the lastActiveFile check to ensure the active file is not filtered out
@@ -909,14 +930,15 @@ class RecentNotesView extends ItemView {
 		// Check if file type is enabled in settings
 		const ext = file.extension.toLowerCase();
 		return (
-			(this.plugin.settings.showMarkdownFiles && ext === 'md') ||
+			(this.plugin.settings.showMarkdownFiles && this.isMarkdownFile(file)) ||
 			(this.plugin.settings.showImageFiles && ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg'].includes(ext)) ||
 			(this.plugin.settings.showPDFFiles && ext === 'pdf') ||
 			(this.plugin.settings.showAudioFiles && ['mp3', 'wav', 'm4a', 'ogg', '3gp', 'flac', 'webm', 'aac'].includes(ext)) ||
 			(this.plugin.settings.showVideoFiles && ['mp4', 'webm', 'ogv', 'mov', 'mkv'].includes(ext)) ||
 			(this.plugin.settings.showCanvasFiles && ext === 'canvas') ||
 			(this.plugin.settings.showCSVFiles && ext === 'csv') ||
-			(this.plugin.settings.showBaseFiles && ext === 'base')
+			(this.plugin.settings.showBaseFiles && ext === 'base') ||
+			this.plugin.settings.additionalExtensions.some(entry => normalizeExtension(entry) === ext)
 		);
 	}
 
@@ -975,7 +997,7 @@ class RecentNotesView extends ItemView {
 	}
 
 	private async getThumbnail(file: TFile): Promise<string | null> {
-		if (file.extension.toLowerCase() !== 'md') {
+		if (!this.isMarkdownFile(file)) {
 			if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg'].includes(file.extension.toLowerCase())) {
 				return this.app.vault.adapter.getResourcePath(file.path);
 			}
@@ -1071,7 +1093,7 @@ class RecentNotesView extends ItemView {
 		const ext = file.extension.toLowerCase();
 		
 		// For non-markdown files, return file type and size
-		if (ext !== 'md') {
+		if (!this.isMarkdownFile(file)) {
 			const size = file.stat.size;
 			let sizeStr = '';
 			if (size < 1024) {
@@ -1990,7 +2012,7 @@ class RecentNotesView extends ItemView {
 
 	private getFileDisplayName(file: TFile): string {
 		// For non-markdown files, just return the basename
-		if (file.extension !== 'md') {
+		if (!this.isMarkdownFile(file)) {
 			return file.basename;
 		}
 
@@ -2189,7 +2211,7 @@ interface ControlSettingGroup extends SettingDefinitionGroup<SettingKey> {
 }
 
 // Settings stored as string arrays and edited as one entry per line.
-const LIST_SETTING_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>(['excludedFolders', 'excludedFiles', 'excludedTags']);
+const LIST_SETTING_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>(['excludedFolders', 'excludedFiles', 'excludedTags', 'additionalExtensions']);
 // Settings that change previews or thumbnails, so their cache must be rebuilt.
 const CACHE_SETTING_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>(['previewLines', 'thumbnailProperty']);
 // Settings that do not change what the list shows.
@@ -2265,6 +2287,7 @@ class RecentNotesSettingTab extends PluginSettingTab {
 					toggle('showCanvasFiles', t('showCanvas')),
 					toggle('showCSVFiles', t('showCSV')),
 					toggle('showBaseFiles', t('showBase')),
+					{ name: t('additionalExtensions'), desc: t('additionalExtensionsDesc'), control: { type: 'textarea', key: 'additionalExtensions', placeholder: 'html\ntxt' } },
 				],
 			},
 			{

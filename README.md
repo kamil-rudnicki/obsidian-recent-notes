@@ -7,7 +7,7 @@ Transform how you navigate your notes with this elegant, timeline-based view of 
 ## ✨ Features
 
 - **Timeline Organization:** View your recently edited notes categorized by intuitive time periods (Today, Yesterday, This Week, etc.)
-- **Smart Filtering:** Choose which file types to include (Markdown, images, PDFs, audio, video, Canvas files, CSV)
+- **Smart Filtering:** Choose which file types to include (Markdown, images, PDFs, audio, video, Canvas files, CSV, Bases), and add other extensions such as HTML. Files that another plugin opens as Markdown (for example `.qmd`) show with your notes
 - **Customizable Display:**
   - Adjust the number of notes displayed
   - Sort and group notes by modified date or created date
