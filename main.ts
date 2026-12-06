@@ -107,11 +107,11 @@ const LOCALES: Record<string, Record<string, string>> = {
 		showFolderName: "Show folder name",
 		showFolderNameDesc: "Show the folder path underneath the note title",
 		excludedFolders: "Excluded folders",
-		excludedFoldersDesc: "Folders to exclude (one per line)",
+		excludedFoldersDesc: "Folders to exclude (one per line). Subfolders are excluded too.",
 		excludedFiles: "Excluded files",
-		excludedFilesDesc: "Files to exclude (one per line)",
+		excludedFilesDesc: "Files to exclude (one per line). A file name without a folder excludes the file in all folders.",
 		excludedTags: "Excluded tags",
-		excludedTagsDesc: "Tags to exclude (one per line)",
+		excludedTagsDesc: "Tags to exclude (one per line). Nested tags are excluded too.",
 		customProperty: "Custom Modified Date property",
 		customPropertyDesc: "Frontmatter property for modification date",
 		fileTypes: "File types to show",
@@ -293,11 +293,11 @@ const LOCALES: Record<string, Record<string, string>> = {
 		showFolderName: "Ordnername anzeigen",
 		showFolderNameDesc: "Den Ordnerpfad unter dem Notiztitel anzeigen",
 		excludedFolders: "Ausgeschlossene Ordner",
-		excludedFoldersDesc: "Auszuschließende Ordner (einer pro Zeile)",
+		excludedFoldersDesc: "Auszuschließende Ordner (einer pro Zeile). Unterordner werden ebenfalls ausgeschlossen.",
 		excludedFiles: "Ausgeschlossene Dateien",
-		excludedFilesDesc: "Auszuschließende Dateien (eine pro Zeile)",
+		excludedFilesDesc: "Auszuschließende Dateien (eine pro Zeile). Ein Dateiname ohne Ordner schließt die Datei in allen Ordnern aus.",
 		excludedTags: "Ausgeschlossene Tags",
-		excludedTagsDesc: "Auszuschließende Tags (einer pro Zeile)",
+		excludedTagsDesc: "Auszuschließende Tags (einer pro Zeile). Verschachtelte Tags werden ebenfalls ausgeschlossen.",
 		customProperty: "Eigene Eigenschaft für Änderungsdatum",
 		customPropertyDesc: "Frontmatter-Eigenschaft, die für das Änderungsdatum verwendet werden soll",
 		fileTypes: "Anzuzeigende Dateitypen",
@@ -621,6 +621,26 @@ function getLocale(app: App): string {
 	return getObsidianLanguage();
 }
 
+// Make a typed exclusion entry comparable with vault paths:
+// lower case, forward slashes, no leading or trailing slash.
+function normalizeExcludedPath(entry: string): string {
+	return entry.trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase();
+}
+
+// A file name without a folder matches the file in every folder. A path matches one file.
+// The extension is optional, so "Projects/todo" matches "Projects/todo.md".
+function matchesExcludedFile(file: TFile, entry: string): boolean {
+	const excluded = normalizeExcludedPath(entry);
+	if (!excluded) return false;
+	const target = excluded.includes('/') ? file.path.toLowerCase() : file.name.toLowerCase();
+	return target === excluded || target === `${excluded}.${file.extension.toLowerCase()}`;
+}
+
+// Tags match with or without "#".
+function normalizeTag(tag: string): string {
+	return tag.trim().replace(/^#/, '').toLowerCase();
+}
+
 function translateGlobal(app: App, key: string): string {
 	const lang = getLocale(app);
 	if (LOCALES[lang] && LOCALES[lang][key]) {
@@ -856,36 +876,23 @@ class RecentNotesView extends ItemView {
 		// Removed the lastActiveFile check to ensure the active file is not filtered out
 		// Check if file is in excluded folder
 		const filePath = file.path.toLowerCase();
-		const isExcluded = this.plugin.settings.excludedFolders.some(folder => {
-			const normalizedFolder = folder.toLowerCase().trim();
-			return normalizedFolder && filePath.startsWith(normalizedFolder + '/');
+		const isInExcludedFolder = this.plugin.settings.excludedFolders.some(entry => {
+			const folder = normalizeExcludedPath(entry);
+			return folder !== '' && filePath.startsWith(folder + '/');
 		});
-		if (isExcluded) return false;
+		if (isInExcludedFolder) return false;
 
 		// Check if file is in excluded files list
-		const isExcludedFile = this.plugin.settings.excludedFiles.some(excludedFile => {
-			const normalizedExcludedFile = excludedFile.toLowerCase().trim();
-			return normalizedExcludedFile && filePath === normalizedExcludedFile;
-		});
-		if (isExcludedFile) return false;
+		if (this.plugin.settings.excludedFiles.some(entry => matchesExcludedFile(file, entry))) return false;
 
-		// Check if file has excluded tags
-		if (this.plugin.settings.excludedTags.length > 0) {
+		// Check if file has excluded tags. A parent tag also excludes its nested tags.
+		const excludedTags = this.plugin.settings.excludedTags.map(normalizeTag).filter(tag => tag !== '');
+		if (excludedTags.length > 0) {
 			const fileCache = this.app.metadataCache.getFileCache(file);
-			if (fileCache) {
-				const fileTags = getAllTags(fileCache);
-				if (fileTags && fileTags.length > 0) {
-					const normalizedExcludedTags = this.plugin.settings.excludedTags
-						.map(tag => tag.trim())
-						.filter(tag => tag.length > 0)
-						.map(tag => tag.toLowerCase());
-					const hasExcludedTag = fileTags.some(fileTag => {
-						const normalizedFileTag = fileTag.toLowerCase();
-						return normalizedExcludedTags.includes(normalizedFileTag);
-					});
-					if (hasExcludedTag) return false;
-				}
-			}
+			const fileTags = (fileCache ? getAllTags(fileCache) ?? [] : []).map(normalizeTag);
+			const hasExcludedTag = fileTags.some(fileTag =>
+				excludedTags.some(tag => fileTag === tag || fileTag.startsWith(tag + '/')));
+			if (hasExcludedTag) return false;
 		}
 
 		// Check if file type is enabled in settings
@@ -2220,7 +2227,7 @@ class RecentNotesSettingTab extends PluginSettingTab {
 						control: { type: 'slider', key: 'pageStepSize', min: 1, max: 50, step: 1 },
 					},
 					{ name: t('excludedFolders'), desc: t('excludedFoldersDesc'), control: { type: 'textarea', key: 'excludedFolders', placeholder: 'folder1\nfolder2/subfolder' } },
-					{ name: t('excludedFiles'), desc: t('excludedFilesDesc'), control: { type: 'textarea', key: 'excludedFiles', placeholder: 'folder1/note.md\nfolder2/image.png' } },
+					{ name: t('excludedFiles'), desc: t('excludedFilesDesc'), control: { type: 'textarea', key: 'excludedFiles', placeholder: 'README.md\nfolder/note.md' } },
 					{ name: t('excludedTags'), desc: t('excludedTagsDesc'), control: { type: 'textarea', key: 'excludedTags', placeholder: '#archive\n#private' } },
 					{ name: t('customProperty'), desc: t('customPropertyDesc'), control: { type: 'text', key: 'propertyModified', placeholder: 'modified' } },
 				],

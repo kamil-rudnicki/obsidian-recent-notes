@@ -17,7 +17,7 @@ Transform how you navigate your notes with this elegant, timeline-based view of 
   - Jump directly to today's section
 - **Workspace Management:**
   - Pin important notes for quick access
-  - Exclude specific folders or files from the view 
+  - Exclude folders, files and tags from the view. A file name without a folder (for example `README.md`) excludes the file in all folders, and a parent tag also excludes its nested tags
 - **Performance Optimized:**
   - Smart caching for better performance
   - Handles large vaults with ease
