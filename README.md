@@ -10,6 +10,7 @@ Transform how you navigate your notes with this elegant, timeline-based view of 
 - **Smart Filtering:** Choose which file types to include (Markdown, images, PDFs, audio, video, Canvas files, CSV)
 - **Customizable Display:**
   - Adjust the number of notes displayed
+  - Sort and group notes by modified date or created date
   - Customize date/time formats
   - Control preview length
   - Show note titles in bold or in normal weight, like the file explorer
@@ -28,7 +29,7 @@ Transform how you navigate your notes with this elegant, timeline-based view of 
 - **Rich Information:** For each note displays:
   - Note title (can use `title` property instead of filename)
   - First lines of content (cleaned of Markdown formatting)
-  - Last edit timestamp
+  - Last edit or creation timestamp
   - Folder path showing note location
   - Thumbnail preview for image and media files
 

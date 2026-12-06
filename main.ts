@@ -22,6 +22,7 @@ interface RecentNotesSettings {
 	pinnedNotes: string[];
 	dateFormat: string;
 	propertyModified: string;
+	sortBy: 'modified' | 'created';
 	density: string;
 	openInNewTab: string;
 	showThumbnail: boolean;
@@ -50,6 +51,7 @@ const DEFAULT_SETTINGS: RecentNotesSettings = {
 	pinnedNotes: [],
 	dateFormat: 'DD/MM/YYYY',
 	propertyModified: '',
+	sortBy: 'modified',
 	density: 'comfortable',
 	openInNewTab: 'new',
 	showThumbnail: true,
@@ -117,7 +119,11 @@ const LOCALES: Record<string, Record<string, string>> = {
 		excludedTags: "Excluded tags",
 		excludedTagsDesc: "Tags to exclude (one per line). Nested tags are excluded too.",
 		customProperty: "Custom Modified Date property",
-		customPropertyDesc: "Frontmatter property for modification date",
+		customPropertyDesc: "Frontmatter property for modification date. Used when you sort by modified date.",
+		sortBy: "Sort by",
+		sortByDesc: "Sort and group the notes by modified date or created date",
+		sortByModified: "Modified date",
+		sortByCreated: "Created date",
 		fileTypes: "File types to show",
 		showMarkdown: "Show Markdown files",
 		showImages: "Show Image files",
@@ -305,7 +311,11 @@ const LOCALES: Record<string, Record<string, string>> = {
 		excludedTags: "Ausgeschlossene Tags",
 		excludedTagsDesc: "Auszuschließende Tags (einer pro Zeile). Verschachtelte Tags werden ebenfalls ausgeschlossen.",
 		customProperty: "Eigene Eigenschaft für Änderungsdatum",
-		customPropertyDesc: "Frontmatter-Eigenschaft, die für das Änderungsdatum verwendet werden soll",
+		customPropertyDesc: "Frontmatter-Eigenschaft, die für das Änderungsdatum verwendet werden soll. Wird verwendet, wenn nach Änderungsdatum sortiert wird.",
+		sortBy: "Sortieren nach",
+		sortByDesc: "Notizen nach Änderungsdatum oder Erstellungsdatum sortieren und gruppieren",
+		sortByModified: "Änderungsdatum",
+		sortByCreated: "Erstellungsdatum",
 		fileTypes: "Anzuzeigende Dateitypen",
 		showMarkdown: "Markdown-Dateien anzeigen",
 		showImages: "Bilddateien anzeigen",
@@ -786,29 +796,20 @@ class RecentNotesView extends ItemView {
 	}
 
 
-	private static fileModifiedTimes = new Map<TFile, number>(); // UNIX timestamp, in milliseconds
-
-	private getModifiedTime(file:TFile, shouldRenew:boolean=false): number {
-		if (!shouldRenew && RecentNotesView.fileModifiedTimes.has(file)) {
-			const time = RecentNotesView.fileModifiedTimes.get(file);
-			return time !== undefined ? time : file.stat.mtime;
-		}
-		RecentNotesView.fileModifiedTimes.set(file, file.stat.mtime);
-
-		if (this.plugin.settings.propertyModified) {
-			const abstractFile = this.app.vault.getAbstractFileByPath(file.path);
-			if (abstractFile instanceof TFile) {
-				const fileMetadata = this.app.metadataCache.getFileCache(abstractFile);
-				if (fileMetadata && fileMetadata.frontmatter) {
-					const fileDateProperty = new Date(fileMetadata.frontmatter[this.plugin.settings.propertyModified]).getTime();
-					if (fileDateProperty) {
-						RecentNotesView.fileModifiedTimes.set(file, fileDateProperty);
-					}
-				}
+	// The date that sorts and groups a note, and that the list shows (UNIX timestamp, in milliseconds).
+	// It is the modified or the created date, as the settings say. When you sort by modified date,
+	// a frontmatter property can replace the file date.
+	private getNoteTime(file: TFile): number {
+		if (this.plugin.settings.sortBy === 'created') return file.stat.ctime;
+		const property = this.plugin.settings.propertyModified;
+		if (property) {
+			const value: unknown = this.app.metadataCache.getFileCache(file)?.frontmatter?.[property];
+			if (typeof value === 'string' || typeof value === 'number') {
+				const time = new Date(value).getTime();
+				if (!Number.isNaN(time)) return time;
 			}
 		}
-		const time = RecentNotesView.fileModifiedTimes.get(file);
-		return time !== undefined ? time : file.stat.mtime;
+		return file.stat.mtime;
 	}
 
 	private getRecentFiles(): TFile[] {
@@ -818,12 +819,12 @@ class RecentNotesView extends ItemView {
 		// Get all pinned files that still exist regardless of modification time
 		const pinnedFiles = files
 			.filter(file => this.plugin.settings.pinnedNotes.includes(file.path))
-			.sort((a, b) => this.getModifiedTime(b,true) - this.getModifiedTime(a,true));
+			.sort((a, b) => this.getNoteTime(b) - this.getNoteTime(a));
 
-		// Get unpinned files sorted by modified time
+		// Get unpinned files sorted by note time
 		const unpinnedFiles = files
 			.filter(file => !this.plugin.settings.pinnedNotes.includes(file.path))
-			.sort((a, b) => this.getModifiedTime(b,true) - this.getModifiedTime(a,true))
+			.sort((a, b) => this.getNoteTime(b) - this.getNoteTime(a))
 			// Only limit the number of unpinned files to show
 			.slice(0, this.plugin.settings.maxNotesToShow - pinnedFiles.length);
 
@@ -1229,12 +1230,12 @@ class RecentNotesView extends ItemView {
 		// Get all pinned files that still exist
 		const pinnedFiles = allMatchingFiles
 			.filter(file => this.plugin.settings.pinnedNotes.includes(file.path))
-			.sort((a, b) => this.getModifiedTime(b,true) - this.getModifiedTime(a,true));
+			.sort((a, b) => this.getNoteTime(b) - this.getNoteTime(a));
 		
 		// Get unpinned files
 		const unpinnedFiles = allMatchingFiles
 			.filter(file => !this.plugin.settings.pinnedNotes.includes(file.path))
-			.sort((a, b) => this.getModifiedTime(b,true) - this.getModifiedTime(a,true))
+			.sort((a, b) => this.getNoteTime(b) - this.getNoteTime(a))
 			.slice(0, this.plugin.settings.maxNotesToShow - pinnedFiles.length);
 		
 		// Combine for UI reference
@@ -1273,24 +1274,24 @@ class RecentNotesView extends ItemView {
 				// Get date text first
 				const now = moment();
 				let dateText;
-				const modifiedTime = this.getModifiedTime(file, true);
-				if (moment(modifiedTime).isSame(now, 'day') || moment(modifiedTime).isSame(now.clone().subtract(1, 'day'), 'day')) {
-					dateText = moment(modifiedTime).format('HH:mm');
-				} else if (moment(modifiedTime).isAfter(now.clone().subtract(7, 'days'))) {
+				const noteTime = this.getNoteTime(file);
+				if (moment(noteTime).isSame(now, 'day') || moment(noteTime).isSame(now.clone().subtract(1, 'day'), 'day')) {
+					dateText = moment(noteTime).format('HH:mm');
+				} else if (moment(noteTime).isAfter(now.clone().subtract(7, 'days'))) {
 					if (this.plugin.settings.dateFormat === 'RELATIVE') {
-						const daysAgo = now.diff(moment(modifiedTime), 'days');
+						const daysAgo = now.diff(moment(noteTime), 'days');
 						dateText = daysAgo === 0 ? this.plugin.translate('today') : 
 							   daysAgo === 1 ? this.plugin.translate('yesterday') : 
 							   `${daysAgo} ${this.plugin.translate('daysago')}`;
 					} else {
-						dateText = moment(modifiedTime).format('dddd');
+						dateText = moment(noteTime).format('dddd');
 					}
 				} else {
 					if (this.plugin.settings.dateFormat === 'RELATIVE') {
-						const daysAgo = now.diff(moment(modifiedTime), 'days');
+						const daysAgo = now.diff(moment(noteTime), 'days');
 						dateText = `${daysAgo} ${this.plugin.translate('daysago')}`;
 					} else {
-						dateText = moment(modifiedTime).format(this.plugin.settings.dateFormat);
+						dateText = moment(noteTime).format(this.plugin.settings.dateFormat);
 					}
 				}
 
@@ -1409,7 +1410,7 @@ class RecentNotesView extends ItemView {
 		
 		// Show unpinned files grouped by date
 		for (const file of unpinnedFiles) {
-			const fileDate = moment(this.getModifiedTime(file,true));
+			const fileDate = moment(this.getNoteTime(file));
 			const section = this.getTimeSection(fileDate);
 			
 			if (section !== currentSection) {
@@ -1433,24 +1434,24 @@ class RecentNotesView extends ItemView {
 			// Get date text first
 			const now = moment();
 			let dateText;
-			const modifiedTime = this.getModifiedTime(file, true);
-			if (moment(modifiedTime).isSame(now, 'day') || moment(modifiedTime).isSame(now.clone().subtract(1, 'day'), 'day')) {
-				dateText = moment(modifiedTime).format('HH:mm');
-			} else if (moment(modifiedTime).isAfter(now.clone().subtract(7, 'days'))) {
+			const noteTime = this.getNoteTime(file);
+			if (moment(noteTime).isSame(now, 'day') || moment(noteTime).isSame(now.clone().subtract(1, 'day'), 'day')) {
+				dateText = moment(noteTime).format('HH:mm');
+			} else if (moment(noteTime).isAfter(now.clone().subtract(7, 'days'))) {
 				if (this.plugin.settings.dateFormat === 'RELATIVE') {
-					const daysAgo = now.diff(moment(modifiedTime), 'days');
+					const daysAgo = now.diff(moment(noteTime), 'days');
 					dateText = daysAgo === 0 ? this.plugin.translate('today') : 
 						   daysAgo === 1 ? this.plugin.translate('yesterday') : 
 						   `${daysAgo} ${this.plugin.translate('daysago')}`;
 				} else {
-					dateText = moment(modifiedTime).format('dddd');
+					dateText = moment(noteTime).format('dddd');
 				}
 			} else {
 				if (this.plugin.settings.dateFormat === 'RELATIVE') {
-					const daysAgo = now.diff(moment(modifiedTime), 'days');
+					const daysAgo = now.diff(moment(noteTime), 'days');
 					dateText = `${daysAgo} ${this.plugin.translate('daysago')}`;
 				} else {
-					dateText = moment(modifiedTime).format(this.plugin.settings.dateFormat);
+					dateText = moment(noteTime).format(this.plugin.settings.dateFormat);
 				}
 			}
 
@@ -2244,6 +2245,7 @@ class RecentNotesSettingTab extends PluginSettingTab {
 					{ name: t('excludedFolders'), desc: t('excludedFoldersDesc'), control: { type: 'textarea', key: 'excludedFolders', placeholder: 'folder1\nfolder2/subfolder' } },
 					{ name: t('excludedFiles'), desc: t('excludedFilesDesc'), control: { type: 'textarea', key: 'excludedFiles', placeholder: 'README.md\nfolder/note.md' } },
 					{ name: t('excludedTags'), desc: t('excludedTagsDesc'), control: { type: 'textarea', key: 'excludedTags', placeholder: '#archive\n#private' } },
+					{ name: t('sortBy'), desc: t('sortByDesc'), control: { type: 'dropdown', key: 'sortBy', options: { modified: t('sortByModified'), created: t('sortByCreated') } } },
 					{ name: t('customProperty'), desc: t('customPropertyDesc'), control: { type: 'text', key: 'propertyModified', placeholder: 'modified' } },
 				],
 			},
