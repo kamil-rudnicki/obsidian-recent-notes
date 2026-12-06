@@ -1218,10 +1218,9 @@ class RecentNotesView extends ItemView {
 		const focusedFilePath = focusedElement?.closest('.recent-note-item')?.getAttribute('data-path');
 		const oldActiveFilePath = this.lastActiveFile;
 		
-		container.empty();
-		
-		this.containerEl.setAttribute('data-recent-notes-density', this.plugin.settings.density);
-		this.containerEl.toggleClass('recent-notes-normal-titles', !this.plugin.settings.boldTitles);
+		// Build the new list off-screen. It replaces the old list in one step at the end, so the
+		// view never shows a partly built list while files load (no flicker, no scroll jump).
+		const list = container.doc.createDocumentFragment();
 		
 		// Get all files that match our filter criteria
 		const allMatchingFiles = this.app.vault.getFiles()
@@ -1252,13 +1251,13 @@ class RecentNotesView extends ItemView {
 
 		// Show pinned files first if any exist
 		if (pinnedFiles.length > 0) {
-			const pinnedHeader = container.createEl('h6');
+			const pinnedHeader = list.createEl('h6');
 			const iconSpan = pinnedHeader.createSpan({ cls: 'pin-icon-small' });
 			setIcon(iconSpan, 'pin');
 			pinnedHeader.createSpan({ text: this.plugin.translate('pinned') });
 			
 			for (const file of pinnedFiles) {
-				const fileContainer = container.createDiv({ 
+				const fileContainer = list.createDiv({ 
 					cls: `recent-note-item ${activeFilePath === file.path ? 'is-active' : ''}`,
 					attr: { 'data-path': file.path }
 				});
@@ -1415,10 +1414,10 @@ class RecentNotesView extends ItemView {
 			
 			if (section !== currentSection) {
 				currentSection = section;
-				container.createEl('h6', { text: section });
+				list.createEl('h6', { text: section });
 			}
 
-			const fileContainer = container.createDiv({ 
+			const fileContainer = list.createDiv({ 
 				cls: `recent-note-item ${activeFilePath === file.path ? 'is-active' : ''}`,
 				attr: { 'data-path': file.path }
 			});
@@ -1567,6 +1566,11 @@ class RecentNotesView extends ItemView {
 
 			this.addFileItemEventListeners(fileContainer, file);
 		}
+
+		this.containerEl.setAttribute('data-recent-notes-density', this.plugin.settings.density);
+		this.containerEl.toggleClass('recent-notes-normal-titles', !this.plugin.settings.boldTitles);
+		container.empty();
+		container.appendChild(list);
 
 		// After all files are rendered, handle scrolling
 		if (wasEditedFileMovedToTop && !isTopFilePinned) {
