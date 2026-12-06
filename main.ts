@@ -2,6 +2,14 @@ import { App, Modal, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf, It
 import type { SettingControl, SettingDefinitionControl, SettingDefinitionGroup } from 'obsidian';
 import { moment } from 'obsidian';
 
+// Obsidian adds its DOM helpers to each window, also to popout windows, but its types declare
+// them only as globals of the main window. This lets the view use the helpers of its own window.
+declare global {
+	interface Window {
+		createFragment(callback?: (el: DocumentFragment) => void): DocumentFragment;
+	}
+}
+
 interface RecentNotesSettings {
 	maxNotesToShow: number;
 	showMarkdownFiles: boolean;
@@ -1242,7 +1250,7 @@ class RecentNotesView extends ItemView {
 		
 		// Build the new list off-screen. It replaces the old list in one step at the end, so the
 		// view never shows a partly built list while files load (no flicker, no scroll jump).
-		const list = container.doc.createDocumentFragment();
+		const list = container.win.createFragment();
 		
 		// Get all files that match our filter criteria
 		const allMatchingFiles = this.app.vault.getFiles()
