@@ -6,7 +6,7 @@
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-		"lint": "eslint .",
+		"lint": "eslint . && stylelint styles.css",
 		"version": "node version-bump.mjs && git add manifest.json versions.json"
 	},
 	"keywords": [
@@ -19,12 +19,17 @@
 	"license": "MIT",
 	"devDependencies": {
 		"@types/node": "^16.11.6",
-		"esbuild": "0.17.3",
+		"esbuild": "0.28.2",
 		"eslint": "^9.39.5",
 		"eslint-plugin-obsidianmd": "^0.6.0",
 		"obsidian": "^1.16.0",
+		"stylelint": "^18.2.0",
+		"stylelint-config-recommended": "^19.1.0",
 		"tslib": "2.4.0",
 		"typescript": "^5.9.3",
 		"typescript-eslint": "^8.74.0"
+	},
+	"overrides": {
+		"eslint-plugin-n": "^17.24.0"
 	}
 }

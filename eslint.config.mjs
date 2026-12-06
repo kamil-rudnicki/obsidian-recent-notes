@@ -11,7 +11,7 @@ export default defineConfig([
 		languageOptions: {
 			parserOptions: {
 				projectService: {
-					allowDefaultProject: ["eslint.config.mjs"],
+					allowDefaultProject: ["eslint.config.mjs", "stylelint.config.mjs"],
 				},
 				tsconfigRootDir: import.meta.dirname,
 			},

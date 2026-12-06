@@ -126,7 +126,7 @@ body {
 
 .recent-note-item {
     padding: 0;
-    margin: 1px 0px 0px 0px;
+    margin: 1px 0px 0px;
     cursor: pointer;
     border-radius: 4px;
 }
@@ -231,11 +231,6 @@ body {
     min-height: 1.3em;
 }
 
-/* When no preview is shown, adjust date position */
-.recent-note-info:empty {
-    justify-content: flex-end;
-}
-
 /* When no preview and no time are shown, hide the info container */
 .recent-note-info:empty {
     display: none;
@@ -244,7 +239,7 @@ body {
 .recent-notes-view h6 {
     top: -14px;
     padding: 6px 0px;
-    margin: 26px 0px 0px 0px;
+    margin: 26px 0px 0px;
     color: var(--recent-notes-header-color, var(--text-muted));
     font-size: var(--recent-notes-header-font-size, calc(var(--nav-item-size) * 0.9));
     font-weight: var(--recent-notes-header-font-weight, 500);
