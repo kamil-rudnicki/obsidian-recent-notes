@@ -1,4 +1,5 @@
 import { App, Modal, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf, ItemView, Menu, setIcon, getAllTags, getLanguage } from 'obsidian';
+import type { SettingControl, SettingDefinitionControl, SettingDefinitionGroup } from 'obsidian';
 import { moment } from 'obsidian';
 
 interface RecentNotesSettings {
@@ -103,6 +104,8 @@ const LOCALES: Record<string, Record<string, string>> = {
 		lines: "lines",
 		showTime: "Show time",
 		showTimeDesc: "Show modification time next to files",
+		showFolderName: "Show folder name",
+		showFolderNameDesc: "Show the folder path underneath the note title",
 		excludedFolders: "Excluded folders",
 		excludedFoldersDesc: "Folders to exclude (one per line)",
 		excludedFiles: "Excluded files",
@@ -287,6 +290,8 @@ const LOCALES: Record<string, Record<string, string>> = {
 		lines: "Zeilen",
 		showTime: "Zeit anzeigen",
 		showTimeDesc: "Änderungszeitpunkt neben den Dateien anzeigen",
+		showFolderName: "Ordnername anzeigen",
+		showFolderNameDesc: "Den Ordnerpfad unter dem Notiztitel anzeigen",
 		excludedFolders: "Ausgeschlossene Ordner",
 		excludedFoldersDesc: "Auszuschließende Ordner (einer pro Zeile)",
 		excludedFiles: "Ausgeschlossene Dateien",
@@ -2149,6 +2154,34 @@ export default class RecentNotesPlugin extends Plugin {
 	}
 }
 
+type SettingKey = keyof RecentNotesSettings;
+
+// A group of plain control settings. The settings tab uses only this shape, so display() can render it too.
+interface ControlSettingGroup extends SettingDefinitionGroup<SettingKey> {
+	type: 'group';
+	items: SettingDefinitionControl<SettingKey>[];
+}
+
+// Settings stored as string arrays and edited as one entry per line.
+const LIST_SETTING_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>(['excludedFolders', 'excludedFiles', 'excludedTags']);
+// Settings that change previews or thumbnails, so their cache must be rebuilt.
+const CACHE_SETTING_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>(['previewLines', 'thumbnailProperty']);
+// Settings that do not change what the list shows.
+const NO_REFRESH_SETTING_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>(['pageStepSize']);
+
+const DATE_FORMAT_OPTIONS: Record<string, string> = {
+	'RELATIVE': 'X days ago (relative)',
+	'DD/MM/YYYY': '19/08/2025',
+	'M/D/YY': '8/19/25',
+	'D/M/YY': '19/8/25',
+	'M/D/YYYY': '8/19/2025',
+	'DD.MM.YYYY': '19.08.2025',
+	'DD-MM-YYYY': '19-08-2025',
+	'YYYY/M/D': '2025/8/19',
+	'YYYY.MM.DD': '2025.08.19',
+	'YYYY-MM-DD': '2025-08-19',
+};
+
 class RecentNotesSettingTab extends PluginSettingTab {
 	plugin: RecentNotesPlugin;
 
@@ -2157,329 +2190,162 @@ class RecentNotesSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	// Obsidian 1.13+ renders these definitions and adds them to the settings search.
+	getSettingDefinitions(): ControlSettingGroup[] {
+		const t = (key: string) => this.plugin.translate(key);
+		const toggle = (key: SettingKey, name: string, desc?: string): SettingDefinitionControl<SettingKey> =>
+			({ name, desc, control: { type: 'toggle', key } });
+
+		return [
+			{
+				type: 'group',
+				items: [
+					{ name: t('dateFormat'), desc: t('dateFormatDesc'), control: { type: 'dropdown', key: 'dateFormat', options: DATE_FORMAT_OPTIONS } },
+					{ name: t('maxNotesToShow'), desc: t('maxNotesToShowDesc'), control: { type: 'number', key: 'maxNotesToShow', placeholder: '100', min: 1, step: 1 } },
+					{
+						name: t('previewLines'),
+						desc: t('previewLinesDesc'),
+						control: {
+							type: 'dropdown',
+							key: 'previewLines',
+							options: { '0': t('noPreview'), '1': `1 ${t('line')}`, '2': `2 ${t('lines')}`, '3': `3 ${t('lines')}` },
+						},
+					},
+					toggle('showTime', t('showTime'), t('showTimeDesc')),
+					toggle('showFolderName', t('showFolderName'), t('showFolderNameDesc')),
+					{ name: t('density'), desc: t('densityDesc'), control: { type: 'dropdown', key: 'density', options: { comfortable: t('comfortable'), compact: t('compact') } } },
+					{
+						name: t('pageStepSize'),
+						desc: t('pageStepSizeDesc').replace('{previous}', t('moveToPreviousPage')).replace('{next}', t('moveToNextPage')),
+						control: { type: 'slider', key: 'pageStepSize', min: 1, max: 50, step: 1 },
+					},
+					{ name: t('excludedFolders'), desc: t('excludedFoldersDesc'), control: { type: 'textarea', key: 'excludedFolders', placeholder: 'folder1\nfolder2/subfolder' } },
+					{ name: t('excludedFiles'), desc: t('excludedFilesDesc'), control: { type: 'textarea', key: 'excludedFiles', placeholder: 'folder1/note.md\nfolder2/image.png' } },
+					{ name: t('excludedTags'), desc: t('excludedTagsDesc'), control: { type: 'textarea', key: 'excludedTags', placeholder: '#archive\n#private' } },
+					{ name: t('customProperty'), desc: t('customPropertyDesc'), control: { type: 'text', key: 'propertyModified', placeholder: 'modified' } },
+				],
+			},
+			{
+				type: 'group',
+				heading: t('fileTypes'),
+				items: [
+					toggle('showMarkdownFiles', t('showMarkdown')),
+					toggle('showImageFiles', t('showImages')),
+					toggle('showPDFFiles', t('showPDF')),
+					toggle('showAudioFiles', t('showAudio')),
+					toggle('showVideoFiles', t('showVideo')),
+					toggle('showCanvasFiles', t('showCanvas')),
+					toggle('showCSVFiles', t('showCSV')),
+					toggle('showBaseFiles', t('showBase')),
+				],
+			},
+			{
+				type: 'group',
+				heading: t('thumbnails'),
+				items: [
+					toggle('showThumbnail', t('showThumbnail'), t('showThumbnailDesc')),
+					{ name: t('thumbnailProperty'), desc: t('thumbnailPropertyDesc'), control: { type: 'text', key: 'thumbnailProperty', placeholder: 'image' } },
+					{
+						name: t('thumbnailPosition'),
+						desc: t('thumbnailPositionDesc'),
+						control: { type: 'dropdown', key: 'thumbnailPosition', options: { left: t('left'), right: t('right') } },
+					},
+				],
+			},
+		];
+	}
+
+	getControlValue(key: string): unknown {
+		const value = this.plugin.settings[key as SettingKey];
+		if (Array.isArray(value)) return value.join('\n');
+		if (key === 'previewLines') return String(value);
+		return value;
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const settingKey = key as SettingKey;
+		const parsed = this.parseControlValue(settingKey, value);
+		if (parsed === undefined) return; // Invalid input: keep the stored value
+
+		(this.plugin.settings as Record<SettingKey, unknown>)[settingKey] = parsed;
+		await this.plugin.saveSettings();
+
+		const view = this.plugin.view;
+		if (!view || NO_REFRESH_SETTING_KEYS.has(settingKey)) return;
+		if (CACHE_SETTING_KEYS.has(settingKey)) view.clearCache();
+		await view.refreshView();
+	}
+
+	private parseControlValue(key: SettingKey, value: unknown): unknown {
+		if (LIST_SETTING_KEYS.has(key)) {
+			return String(value).split('\n').map(entry => entry.trim()).filter(entry => entry.length > 0);
+		}
+		if (key === 'previewLines' || key === 'maxNotesToShow') {
+			const number = typeof value === 'number' ? value : parseInt(String(value), 10);
+			const isValid = Number.isInteger(number) && number >= (key === 'previewLines' ? 0 : 1);
+			return isValid ? number : undefined;
+		}
+		return value;
+	}
+
+	// Fallback for Obsidian before 1.13, which does not read getSettingDefinitions().
+	// It renders the same definitions with the classic Setting API.
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+		for (const group of this.getSettingDefinitions()) {
+			if (group.heading) {
+				new Setting(containerEl).setName(group.heading).setHeading();
+			}
+			for (const item of group.items) {
+				const setting = new Setting(containerEl).setName(item.name);
+				if (item.desc) setting.setDesc(item.desc);
+				this.addFallbackControl(setting, item.control);
+			}
+		}
+	}
 
-		new Setting(containerEl)
-			.setName(this.plugin.translate('dateFormat'))
-			.setDesc(this.plugin.translate('dateFormatDesc'))
-			.addDropdown(dropdown => dropdown
-				.addOption('RELATIVE', 'X days ago (relative)')
-				.addOption('DD/MM/YYYY', '19/08/2025')
-				.addOption('M/D/YY', '8/19/25')
-				.addOption('D/M/YY', '19/8/25')
-				.addOption('M/D/YYYY', '8/19/2025')
-				.addOption('DD.MM.YYYY', '19.08.2025')
-				.addOption('DD-MM-YYYY', '19-08-2025')
-				.addOption('YYYY/M/D', '2025/8/19')
-				.addOption('YYYY.MM.DD', '2025.08.19')
-				.addOption('YYYY-MM-DD', '2025-08-19')
-				.setValue(this.plugin.settings.dateFormat)
-				.onChange(async (value) => {
-					this.plugin.settings.dateFormat = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
+	private addFallbackControl(setting: Setting, control: SettingControl<SettingKey>): void {
+		const value = this.getControlValue(control.key);
+		const save = (newValue: unknown) => { void this.setControlValue(control.key, newValue); };
 
-		new Setting(containerEl)
-			.setName(this.plugin.translate('maxNotesToShow'))
-			.setDesc(this.plugin.translate('maxNotesToShowDesc'))
-			.addText(text => text
-				.setPlaceholder('100')
-				.setValue(this.plugin.settings.maxNotesToShow.toString())
-				.onChange(async (value) => {
-					const numValue = parseInt(value);
-					if (!isNaN(numValue)) {
-						this.plugin.settings.maxNotesToShow = numValue;
-						await this.plugin.saveSettings();
-						if (this.plugin.view) {
-							await this.plugin.view.refreshView();
-						}
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('previewLines'))
-			.setDesc(this.plugin.translate('previewLinesDesc'))
-			.addDropdown(dropdown => dropdown
-				.addOption('0', this.plugin.translate('noPreview'))
-				.addOption('1', '1 ' + this.plugin.translate('line'))
-				.addOption('2', '2 ' + this.plugin.translate('lines'))
-				.addOption('3', '3 ' + this.plugin.translate('lines'))
-				.setValue(this.plugin.settings.previewLines.toString())
-				.onChange(async (value) => {
-					this.plugin.settings.previewLines = parseInt(value);
-					await this.plugin.saveSettings();
-					// Clear the entire cache when changing preview lines
-					if (this.plugin.view) {
-						this.plugin.view.clearCache();
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showTime'))
-			.setDesc(this.plugin.translate('showTimeDesc'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showTime)
-				.onChange(async (value) => {
-					this.plugin.settings.showTime = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName('Show folder name')
-			.setDesc('Show the folder path underneath the note title')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showFolderName)
-				.onChange(async (value) => {
-					this.plugin.settings.showFolderName = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('density'))
-			.setDesc(this.plugin.translate('densityDesc'))
-			.addDropdown(dropdown => dropdown
-				.addOption('comfortable', this.plugin.translate('comfortable'))
-				.addOption('compact', this.plugin.translate('compact'))
-				.setValue(this.plugin.settings.density)
-				.onChange(async (value) => {
-					this.plugin.settings.density = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('pageStepSize'))
-			.setDesc(this.plugin.translate('pageStepSizeDesc')
-				.replace('{previous}', this.plugin.translate('moveToPreviousPage'))
-				.replace('{next}', this.plugin.translate('moveToNextPage')))
-			.addSlider(slider => slider
-				.setLimits(1, 50, 1)
-				.setValue(this.plugin.settings.pageStepSize)
-				.onChange(async (value) => {
-					this.plugin.settings.pageStepSize = value;
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('excludedFolders'))
-			.setDesc(this.plugin.translate('excludedFoldersDesc'))
-			.addTextArea(text => text
-				.setPlaceholder('folder1\nfolder2/subfolder')
-				.setValue(this.plugin.settings.excludedFolders.join('\n'))
-				.onChange(async (value) => {
-					const folders = value.split('\n')
-						.map(folder => folder.trim())
-						.filter(folder => folder.length > 0);
-					this.plugin.settings.excludedFolders = folders;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('excludedFiles'))
-			.setDesc(this.plugin.translate('excludedFilesDesc'))
-			.addTextArea(text => text
-				.setPlaceholder('folder1/note.md\nfolder2/image.png')
-				.setValue(this.plugin.settings.excludedFiles.join('\n'))
-				.onChange(async (value) => {
-					const files = value.split('\n')
-						.map(file => file.trim())
-						.filter(file => file.length > 0);
-					this.plugin.settings.excludedFiles = files;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('excludedTags'))
-			.setDesc(this.plugin.translate('excludedTagsDesc'))
-			.addTextArea(text => text
-				.setPlaceholder('#archive\n#private')
-				.setValue(this.plugin.settings.excludedTags.join('\n'))
-				.onChange(async (value) => {
-					const tags = value.split('\n')
-						.map(tag => tag.trim())
-						.filter(tag => tag.length > 0);
-					this.plugin.settings.excludedTags = tags;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('customProperty'))
-			.setDesc(this.plugin.translate('customPropertyDesc'))
-			.addText(text => text
-				.setPlaceholder('modified')
-				.setValue(this.plugin.settings.propertyModified.toString())
-				.onChange(async (value) => {
-					this.plugin.settings.propertyModified = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl).setName(this.plugin.translate('fileTypes')).setHeading();
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showMarkdown'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showMarkdownFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showMarkdownFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showImages'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showImageFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showImageFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showPDF'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showPDFFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showPDFFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showAudio'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showAudioFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showAudioFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showVideo'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showVideoFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showVideoFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showCanvas'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showCanvasFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showCanvasFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showCSV'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showCSVFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showCSVFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showBase'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showBaseFiles)
-				.onChange(async (value) => {
-					this.plugin.settings.showBaseFiles = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl).setName(this.plugin.translate('thumbnails')).setHeading();
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('showThumbnail'))
-			.setDesc(this.plugin.translate('showThumbnailDesc'))
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showThumbnail)
-				.onChange(async (value) => {
-					this.plugin.settings.showThumbnail = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('thumbnailProperty'))
-			.setDesc(this.plugin.translate('thumbnailPropertyDesc'))
-			.addText(text => text
-				.setPlaceholder('image')
-				.setValue(this.plugin.settings.thumbnailProperty)
-				.onChange(async (value) => {
-					this.plugin.settings.thumbnailProperty = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						this.plugin.view.clearCache();
-						await this.plugin.view.refreshView();
-					}
-				}));
-
-		new Setting(containerEl)
-			.setName(this.plugin.translate('thumbnailPosition'))
-			.setDesc(this.plugin.translate('thumbnailPositionDesc'))
-			.addDropdown(dropdown => dropdown
-				.addOption('left', this.plugin.translate('left'))
-				.addOption('right', this.plugin.translate('right'))
-				.setValue(this.plugin.settings.thumbnailPosition)
-				.onChange(async (value: 'left' | 'right') => {
-					this.plugin.settings.thumbnailPosition = value;
-					await this.plugin.saveSettings();
-					if (this.plugin.view) {
-						await this.plugin.view.refreshView();
-					}
-				}));
+		switch (control.type) {
+			case 'toggle':
+				setting.addToggle(toggle => toggle.setValue(value === true).onChange(save));
+				break;
+			case 'dropdown':
+				setting.addDropdown(dropdown => dropdown.addOptions(control.options).setValue(String(value)).onChange(save));
+				break;
+			case 'text':
+				setting.addText(text => text.setPlaceholder(control.placeholder ?? '').setValue(String(value ?? '')).onChange(save));
+				break;
+			case 'textarea':
+				setting.addTextArea(text => text.setPlaceholder(control.placeholder ?? '').setValue(String(value ?? '')).onChange(save));
+				break;
+			case 'number':
+				setting.addText(text => {
+					text.inputEl.type = 'number';
+					if (control.min !== undefined) text.inputEl.min = String(control.min);
+					if (control.step !== undefined) text.inputEl.step = String(control.step);
+					text.setPlaceholder(control.placeholder ?? '').setValue(String(value ?? '')).onChange(save);
+				});
+				break;
+			case 'slider': {
+				let valueEl: HTMLElement | null = null;
+				setting.addSlider(slider => slider
+					.setLimits(control.min, control.max, control.step)
+					.setValue(Number(value))
+					.onChange(newValue => {
+						valueEl?.setText(String(newValue));
+						save(newValue);
+					}));
+				// Older Obsidian versions do not show the slider value. Show it, unless Obsidian already does.
+				if (!setting.controlEl.querySelector('.slider-value')) {
+					valueEl = createSpan({ cls: 'recent-notes-slider-value', text: String(value) });
+					setting.controlEl.prepend(valueEl);
+				}
+				break;
+			}
+		}
 	}
 }

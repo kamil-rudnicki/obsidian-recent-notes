@@ -394,3 +394,9 @@ body {
     margin-top: 1px;
 }
 
+
+/* Slider value in the settings fallback for Obsidian before 1.13 */
+.recent-notes-slider-value {
+    margin-right: var(--size-4-2);
+    color: var(--text-muted);
+}
