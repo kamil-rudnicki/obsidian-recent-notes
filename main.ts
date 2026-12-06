@@ -657,6 +657,9 @@ class RecentNotesView extends ItemView {
 	private lastActiveFile: string | null = null;
 	private firstLineCache: Map<string, { line: string, timestamp: number }> = new Map();
 	private thumbnailCache: Map<string, { url: string | null, timestamp: number }> = new Map();
+	// Images that did not load (for example a remote image that returns 404). The list does not
+	// request them again until the next cache cleanup, so each refresh does not add a new console error.
+	private failedThumbnailUrls = new Set<string>();
 	private readonly MAX_FILE_SIZE_FOR_PREVIEW = 100 * 1024; // 100 KB
 	private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 	private lastEditedFile: string | null = null;
@@ -859,6 +862,7 @@ class RecentNotesView extends ItemView {
 				this.thumbnailCache.delete(path);
 			}
 		}
+		this.failedThumbnailUrls.clear();
 	}
 
 	private debouncedRefresh = () => {
@@ -912,6 +916,7 @@ class RecentNotesView extends ItemView {
 	public clearCache(): void {
 		this.firstLineCache.clear();
 		this.thumbnailCache.clear();
+		this.failedThumbnailUrls.clear();
 	}
 
 	getViewType(): string {
@@ -1025,6 +1030,34 @@ class RecentNotesView extends ItemView {
 
 		this.thumbnailCache.set(file.path, { url: thumbnailUrl, timestamp: Date.now() });
 		return thumbnailUrl;
+	}
+
+	private renderThumbnail(itemWrapper: HTMLElement, url: string | null) {
+		const thumbnailContainer = itemWrapper.createDiv({
+			cls: 'recent-note-thumbnail-container'
+		});
+		const showNoThumbnail = () => {
+			itemWrapper.removeClass('has-thumbnail');
+			itemWrapper.addClass('no-thumbnail');
+			thumbnailContainer.addClass('hidden-thumbnail');
+		};
+
+		if (!url || this.failedThumbnailUrls.has(url)) {
+			showNoThumbnail();
+			return;
+		}
+
+		itemWrapper.addClass('has-thumbnail');
+		// "loading" before "src": images below the visible part of the list load only when you scroll to them
+		const image = thumbnailContainer.createEl('img', {
+			attr: { loading: 'lazy', src: url },
+			cls: 'recent-note-thumbnail'
+		});
+		image.addEventListener('error', () => {
+			this.failedThumbnailUrls.add(url);
+			image.remove();
+			showNoThumbnail();
+		}, { once: true });
 	}
 
 	async getFirstLineOfFile(file: TFile): Promise<string> {
@@ -1261,20 +1294,7 @@ class RecentNotesView extends ItemView {
 			const thumbnail = await this.getThumbnail(file);
 			if (this.currentRefreshId !== refreshId) return;
 			
-			const thumbnailContainer = itemWrapper.createDiv({
-				cls: 'recent-note-thumbnail-container'
-			});
-
-			if (thumbnail) {
-				itemWrapper.addClass('has-thumbnail');
-				thumbnailContainer.createEl('img', {
-					attr: { src: thumbnail },
-					cls: 'recent-note-thumbnail'
-				});
-			} else {
-				itemWrapper.addClass('no-thumbnail');
-				thumbnailContainer.addClass('hidden-thumbnail');
-			}
+			this.renderThumbnail(itemWrapper, thumbnail);
 		}
 
 				const contentContainer = itemWrapper.createDiv({
@@ -1434,20 +1454,7 @@ class RecentNotesView extends ItemView {
 				const thumbnail = await this.getThumbnail(file);
 				if (this.currentRefreshId !== refreshId) return;
 				
-				const thumbnailContainer = itemWrapper.createDiv({
-					cls: 'recent-note-thumbnail-container'
-				});
-
-				if (thumbnail) {
-					itemWrapper.addClass('has-thumbnail');
-					thumbnailContainer.createEl('img', {
-						attr: { src: thumbnail },
-						cls: 'recent-note-thumbnail'
-					});
-				} else {
-					itemWrapper.addClass('no-thumbnail');
-					thumbnailContainer.addClass('hidden-thumbnail');
-				}
+				this.renderThumbnail(itemWrapper, thumbnail);
 			}
 
 			const contentContainer = itemWrapper.createDiv({
@@ -1646,7 +1653,7 @@ class RecentNotesView extends ItemView {
 			}
 			
 			isScrolling = false;
-		});
+		}, { passive: true });
 		
 		// Track touch move to detect scrolling
 		fileContainer.addEventListener('touchmove', (event: TouchEvent) => {
@@ -1660,7 +1667,7 @@ class RecentNotesView extends ItemView {
 					isScrolling = true;
 				}
 			}
-		});
+		}, { passive: true });
 		
 		// Touch end handler for mobile devices
 		fileContainer.addEventListener('touchend', (event: TouchEvent) => {
