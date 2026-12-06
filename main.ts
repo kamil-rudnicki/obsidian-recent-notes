@@ -637,6 +637,8 @@ class RecentNotesView extends ItemView {
 	private lastEditedFile: string | null = null;
 	private currentFileIndex: number = -1;
 	private currentRefreshId: number = 0;
+	// Set only by keyboard navigation commands. Opening a note in any other way keeps the list scroll position.
+	private pathToRevealAfterRefresh: string | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: RecentNotesPlugin) {
 		super(leaf);
@@ -668,13 +670,13 @@ class RecentNotesView extends ItemView {
 		if (currentIndex === -1) {
 			// If still not found, select first or last file depending on direction
 			const targetFile = direction === 'up' ? files[files.length - 1] : files[0];
-			this.openFile(targetFile, true);
+			this.openFileFromKeyboardNavigation(targetFile);
 			return;
 		}
 
 		// Calculate next index
 		let nextIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1;
-		
+
 		// Handle wrapping - only wrap when going down
 		if (nextIndex < 0) {
 			// When going up and at the first note, do nothing
@@ -683,7 +685,7 @@ class RecentNotesView extends ItemView {
 			nextIndex = 0;
 		}
 
-		this.openFile(files[nextIndex], true);
+		this.openFileFromKeyboardNavigation(files[nextIndex]);
 	}
 
 	public moveToAdjacentNotePage(direction: 'up' | 'down'): void {
@@ -709,7 +711,7 @@ class RecentNotesView extends ItemView {
 
 		if (currentIndex === -1) {
 			const targetFile = direction === 'up' ? files[files.length - 1] : files[0];
-			this.openFile(targetFile, true);
+			this.openFileFromKeyboardNavigation(targetFile);
 			return;
 		}
 
@@ -724,8 +726,14 @@ class RecentNotesView extends ItemView {
 		}
 
 		if (nextIndex !== currentIndex) {
-			this.openFile(files[nextIndex], true);
+			this.openFileFromKeyboardNavigation(files[nextIndex]);
 		}
+	}
+
+	// Keyboard navigation moves the selection through the list, so the list follows it.
+	private openFileFromKeyboardNavigation(file: TFile): void {
+		this.pathToRevealAfterRefresh = file.path;
+		this.openFile(file, true);
 	}
 
 	public async moveToStart(): Promise<void> {
@@ -802,22 +810,15 @@ class RecentNotesView extends ItemView {
 		}
 	}
 
-	private scrollToActiveNote() {
-		const activeItem = this.containerEl.querySelector('.recent-note-item.is-active') as HTMLElement;
-		if (activeItem) {
-			const container = this.containerEl.children[1];
-			const allItems = container?.querySelectorAll('.recent-note-item');
-			if (container && allItems) {
-				const itemIndex = Array.from(allItems).indexOf(activeItem);
-				if (itemIndex >= 0 && itemIndex < 5) {
-					// Scroll to top so time header or pinned section is visible
-					container.scrollTo({ top: 0, behavior: 'smooth' });
-				} else {
-					activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-				}
-			} else {
-				activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-			}
+	private revealNoteInList(container: Element, path: string) {
+		const allItems = Array.from(container.querySelectorAll('.recent-note-item'));
+		const itemIndex = allItems.findIndex(item => item.getAttribute('data-path') === path);
+		if (itemIndex === -1) return;
+		if (itemIndex < 5) {
+			// Scroll to top so time header or pinned section is visible
+			container.scrollTo({ top: 0, behavior: 'smooth' });
+		} else {
+			allItems[itemIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 		}
 	}
 
@@ -1560,19 +1561,22 @@ class RecentNotesView extends ItemView {
 
 			const itemToFocus = container.querySelector(`.recent-note-item[data-path="${itemPathToFocus.replace(/"/g, '\\"')}"]`) as HTMLElement;
 			if (itemToFocus) {
-				itemToFocus.focus();
+				itemToFocus.focus({ preventScroll: true });
 			}
 		} else if (activeFilePath && this.containerEl.contains(document.activeElement)) {
 			// If no specific item was focused but the view had focus, focus the active note
 			const itemToFocus = container.querySelector(`.recent-note-item[data-path="${activeFilePath.replace(/"/g, '\\"')}"]`) as HTMLElement;
 			if (itemToFocus) {
-				itemToFocus.focus();
+				itemToFocus.focus({ preventScroll: true });
 			}
 		}
 
-		// Ensure the active note is visible
-		this.scrollToActiveNote();
-		
+		// Keep the scroll position when a note is opened. Only keyboard navigation moves the list.
+		if (this.pathToRevealAfterRefresh) {
+			this.revealNoteInList(container, this.pathToRevealAfterRefresh);
+			this.pathToRevealAfterRefresh = null;
+		}
+
 		// Reset the last edited file after handling the scroll
 		this.lastEditedFile = null;
 	}
