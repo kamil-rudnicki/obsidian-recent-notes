@@ -18,6 +18,7 @@ interface RecentNotesSettings {
 	previewLines: number;
 	showTime: boolean;
 	showFolderName: boolean;
+	boldTitles: boolean;
 	pinnedNotes: string[];
 	dateFormat: string;
 	propertyModified: string;
@@ -45,6 +46,7 @@ const DEFAULT_SETTINGS: RecentNotesSettings = {
 	previewLines: 1,
 	showTime: true,
 	showFolderName: false,
+	boldTitles: true,
 	pinnedNotes: [],
 	dateFormat: 'DD/MM/YYYY',
 	propertyModified: '',
@@ -106,6 +108,8 @@ const LOCALES: Record<string, Record<string, string>> = {
 		showTimeDesc: "Show modification time next to files",
 		showFolderName: "Show folder name",
 		showFolderNameDesc: "Show the folder path underneath the note title",
+		boldTitles: "Bold note titles",
+		boldTitlesDesc: "Show note titles in bold. Turn off to show them like files in the file explorer.",
 		excludedFolders: "Excluded folders",
 		excludedFoldersDesc: "Folders to exclude (one per line). Subfolders are excluded too.",
 		excludedFiles: "Excluded files",
@@ -292,6 +296,8 @@ const LOCALES: Record<string, Record<string, string>> = {
 		showTimeDesc: "Änderungszeitpunkt neben den Dateien anzeigen",
 		showFolderName: "Ordnername anzeigen",
 		showFolderNameDesc: "Den Ordnerpfad unter dem Notiztitel anzeigen",
+		boldTitles: "Notiztitel fett",
+		boldTitlesDesc: "Notiztitel fett anzeigen. Ausschalten, um sie wie Dateien im Datei-Explorer anzuzeigen.",
 		excludedFolders: "Ausgeschlossene Ordner",
 		excludedFoldersDesc: "Auszuschließende Ordner (einer pro Zeile). Unterordner werden ebenfalls ausgeschlossen.",
 		excludedFiles: "Ausgeschlossene Dateien",
@@ -1214,6 +1220,7 @@ class RecentNotesView extends ItemView {
 		container.empty();
 		
 		this.containerEl.setAttribute('data-recent-notes-density', this.plugin.settings.density);
+		this.containerEl.toggleClass('recent-notes-normal-titles', !this.plugin.settings.boldTitles);
 		
 		// Get all files that match our filter criteria
 		const allMatchingFiles = this.app.vault.getFiles()
@@ -2227,6 +2234,7 @@ class RecentNotesSettingTab extends PluginSettingTab {
 					},
 					toggle('showTime', t('showTime'), t('showTimeDesc')),
 					toggle('showFolderName', t('showFolderName'), t('showFolderNameDesc')),
+					toggle('boldTitles', t('boldTitles'), t('boldTitlesDesc')),
 					{ name: t('density'), desc: t('densityDesc'), control: { type: 'dropdown', key: 'density', options: { comfortable: t('comfortable'), compact: t('compact') } } },
 					{
 						name: t('pageStepSize'),

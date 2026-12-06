@@ -12,6 +12,7 @@ Transform how you navigate your notes with this elegant, timeline-based view of 
   - Adjust the number of notes displayed
   - Customize date/time formats
   - Control preview length
+  - Show note titles in bold or in normal weight, like the file explorer
 - **Efficient Navigation:** 
   - Move between notes with commands (next/previous note, next/previous page, move to start). Assign your own hotkeys in Settings > Hotkeys
   - Jump directly to today's section

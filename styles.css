@@ -194,6 +194,11 @@ body {
     overflow: hidden;
     text-overflow: clip;
 }
+
+/* "Bold note titles" is off: use the weight of the items in the file explorer */
+.recent-notes-view.recent-notes-normal-titles .recent-note-title {
+    font-weight: var(--nav-item-weight, var(--font-normal));
+}
 .recent-note-folder {
     display: flex;
     align-items: center;
