@@ -13,7 +13,7 @@ Transform how you navigate your notes with this elegant, timeline-based view of 
   - Customize date/time formats
   - Control preview length
 - **Efficient Navigation:** 
-  - Move between notes using keyboard shortcuts
+  - Move between notes with commands (next/previous note, next/previous page, move to start). Assign your own hotkeys in Settings > Hotkeys
   - Jump directly to today's section
 - **Workspace Management:**
   - Pin important notes for quick access

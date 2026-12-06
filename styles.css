@@ -315,35 +315,35 @@ body {
 }
 
 /* Compact view styles */
-body[data-recent-notes-density="compact"] div.recent-note-item-wrapper {
+.recent-notes-view[data-recent-notes-density="compact"] div.recent-note-item-wrapper {
     padding: 5px;
     gap: 8px;
 }
 
 /* Compact mode with thumbnails enabled - use consistent padding */
-body[data-recent-notes-density="compact"] .recent-note-item[data-thumbnails-enabled="true"] .recent-note-item-wrapper {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-item[data-thumbnails-enabled="true"] .recent-note-item-wrapper {
     padding: 5px;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-thumbnail-container {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-thumbnail-container {
     flex: 0 0 var(--recent-notes-thumbnail-size-compact, var(--recent-notes-thumbnail-size, 40px));
     height: var(--recent-notes-thumbnail-size-compact, var(--recent-notes-thumbnail-size, 40px));
     background-color: transparent;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-thumbnail-container.hidden-thumbnail {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-thumbnail-container.hidden-thumbnail {
     flex: 0 0 0px;
     width: 0px;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-thumbnail {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-thumbnail {
     width: 100%;
     height: 100%;
     border-radius: 4px;
     object-fit: cover;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-date-compact {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-date-compact {
     font-size: 0.7em;
     color: var(--text-muted);
     white-space: nowrap;
@@ -353,22 +353,22 @@ body[data-recent-notes-density="compact"] .recent-note-date-compact {
     padding-left: 8px;
 }
 
-body[data-recent-notes-density="compact"] .recent-notes-view h6 {
+.recent-notes-view[data-recent-notes-density="compact"] h6 {
     margin: 0;
 }
 
-body[data-recent-notes-density="compact"] div.recent-note-item:hover:not(.is-active) {
+.recent-notes-view[data-recent-notes-density="compact"] div.recent-note-item:hover:not(.is-active) {
     background: var(--background-modifier-hover);
 }
 
-body[data-recent-notes-density="compact"] .recent-note-header {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-header {
     display: flex;
     justify-content: space-between; 
     align-items: center;
     width: 100%;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-title {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-title {
     flex-grow: 1; 
     text-align: left; 
     overflow: hidden;
@@ -376,20 +376,20 @@ body[data-recent-notes-density="compact"] .recent-note-title {
     text-overflow: clip;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-preview {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-preview {
     margin-top: 2px;
     font-size: 0.85em;
     color: var(--text-muted);
     text-align: left;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-preview-line {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-preview-line {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: clip;
 }
 
-body[data-recent-notes-density="compact"] .recent-note-folder {
+.recent-notes-view[data-recent-notes-density="compact"] .recent-note-folder {
     font-size: 0.8em;
     margin-top: 1px;
 }

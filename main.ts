@@ -1,4 +1,4 @@
-import { App, Editor, MarkdownView, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf, ItemView, ViewStateResult, Menu, FileView, setIcon, getAllTags } from 'obsidian';
+import { App, Modal, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf, ItemView, Menu, setIcon, getAllTags, getLanguage } from 'obsidian';
 import { moment } from 'obsidian';
 
 interface RecentNotesSettings {
@@ -91,7 +91,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Right",
 		thumbnails: "Thumbnails",
 		pageStepSize: "Page step size",
-		pageStepSizeDesc: "Number of notes to skip when using Ctrl+PageUp/PageDown",
+		pageStepSizeDesc: 'Number of notes to skip with the "{previous}" and "{next}" commands',
 		dateFormat: "Date format",
 		dateFormatDesc: "Format for displaying dates older than 7 days",
 		maxNotesToShow: "Maximum notes to show",
@@ -155,7 +155,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Prawo",
 		thumbnails: "Miniaturki",
 		pageStepSize: "Rozmiar kroku strony",
-		pageStepSizeDesc: "Liczba notatek do pominięcia przy użyciu Ctrl+PageUp/PageDown"
+		pageStepSizeDesc: 'Liczba notatek do pominięcia przez komendy "{previous}" i "{next}"'
 	},
 	es: {
 		recentNotes: "Notas recientes",
@@ -191,7 +191,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Derecha",
 		thumbnails: "Miniaturas",
 		pageStepSize: "Tamaño del paso de página",
-		pageStepSizeDesc: "Número de notas a saltar al usar Ctrl+RePág/AvPág",
+		pageStepSizeDesc: 'Número de notas a saltar con los comandos "{previous}" y "{next}"',
 		dateFormat: "Formato de fecha",
 		maxNotesToShow: "Máximo de notas a mostrar",
 		previewLines: "Líneas de vista previa",
@@ -233,7 +233,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Droite",
 		thumbnails: "Miniatures",
 		pageStepSize: "Taille du pas de page",
-		pageStepSizeDesc: "Nombre de notes à sauter lors de l'utilisation de Ctrl+PageUp/PageDown",
+		pageStepSizeDesc: 'Nombre de notes à sauter avec les commandes « {previous} » et « {next} »',
 		dateFormat: "Format de date",
 		maxNotesToShow: "Nombre maximal de notes",
 		previewLines: "Lignes d'aperçu",
@@ -275,7 +275,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Rechts",
 		thumbnails: "Vorschaubilder",
 		pageStepSize: "Sprungdistanz",
-		pageStepSizeDesc: "Anzahl der Notizen, die bei Verwendung von Strg+BildAuf/BildAb übersprungen werden",
+		pageStepSizeDesc: 'Anzahl der Notizen, die mit den Befehlen „{previous}“ und „{next}“ übersprungen werden',
 		dateFormat: "Datumsformat",
 		dateFormatDesc: "Format für die Anzeige von Daten, die älter als 7 Tage sind",
 		maxNotesToShow: "Maximale Anzahl an Notizen",
@@ -339,7 +339,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Destra",
 		thumbnails: "Miniature",
 		pageStepSize: "Ampiezza salto pagina",
-		pageStepSizeDesc: "Numero di note da saltare quando si usa Ctrl+PagSu/PagGiù",
+		pageStepSizeDesc: 'Numero di note da saltare con i comandi "{previous}" e "{next}"',
 		dateFormat: "Formato data",
 		maxNotesToShow: "Note massime da mostrare",
 		previewLines: "Linee di anteprima",
@@ -381,7 +381,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "右",
 		thumbnails: "サムネイル",
 		pageStepSize: "ページ移動幅",
-		pageStepSizeDesc: "Ctrl+PageUp/PageDownを使用したときにスキップするノートの数"
+		pageStepSizeDesc: '「{previous}」と「{next}」コマンドでスキップするノートの数'
 	},
 	ko: {
 		recentNotes: "최근 노트",
@@ -417,7 +417,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "오른쪽",
 		thumbnails: "썸네일",
 		pageStepSize: "페이지 이동 단계",
-		pageStepSizeDesc: "Ctrl+PageUp/PageDown을 사용할 때 건너뛸 노트 수"
+		pageStepSizeDesc: '"{previous}" 및 "{next}" 명령으로 건너뛸 노트 수'
 	},
 	zh: {
 		recentNotes: "最近笔记",
@@ -453,7 +453,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "右侧",
 		thumbnails: "缩略图",
 		pageStepSize: "页面跳转步长",
-		pageStepSizeDesc: "使用 Ctrl+PageUp/PageDown 时跳过的笔记数量"
+		pageStepSizeDesc: '使用“{previous}”和“{next}”命令时跳过的笔记数量'
 	},
 	ru: {
 		recentNotes: "Недавние заметки",
@@ -489,7 +489,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Справа",
 		thumbnails: "Миниатюры",
 		pageStepSize: "Шаг страницы",
-		pageStepSizeDesc: "Количество заметок для пропуска при использовании Ctrl+PageUp/PageDown",
+		pageStepSizeDesc: 'Количество заметок для пропуска командами «{previous}» и «{next}»',
 		dateFormat: "Формат даты",
 		maxNotesToShow: "Максимум заметок для показа",
 		previewLines: "Строк предпросмотра",
@@ -531,7 +531,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Direita",
 		thumbnails: "Miniaturas",
 		pageStepSize: "Tamanho do passo de página",
-		pageStepSizeDesc: "Número de notas a saltar ao usar Ctrl+PageUp/PageDown"
+		pageStepSizeDesc: 'Número de notas a saltar com os comandos "{previous}" e "{next}"'
 	},
 	"pt-br": {
 		recentNotes: "Notas recentes",
@@ -567,7 +567,7 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Direita",
 		thumbnails: "Miniaturas",
 		pageStepSize: "Tamanho do salto de página",
-		pageStepSizeDesc: "Número de notas a saltar ao usar Ctrl+PageUp/PageDown"
+		pageStepSizeDesc: 'Número de notas a saltar com os comandos "{previous}" e "{next}"'
 	},
 	hu: {
 		recentNotes: "Legutóbbi jegyzetek",
@@ -603,13 +603,13 @@ const LOCALES: Record<string, Record<string, string>> = {
 		right: "Jobb",
 		thumbnails: "Miniatűrök",
 		pageStepSize: "Oldallépés mérete",
-		pageStepSizeDesc: "A Ctrl+PageUp/PageDown billentyűkombinációval átugrandó jegyzetek száma"
+		pageStepSizeDesc: 'Az „{previous}” és „{next}” parancsokkal átugrandó jegyzetek száma'
 	}
 };
 
 // Helper functions to get current locale and translate keys
 const getObsidianLanguage = (): string => {
-	return localStorage.getItem('language')?.toLowerCase() || 'en';
+	return getLanguage().toLowerCase() || 'en';
 };
 
 function getLocale(app: App): string {
@@ -628,7 +628,7 @@ const VIEW_TYPE_RECENT_NOTES = "recent-notes-view";
 
 class RecentNotesView extends ItemView {
 	plugin: RecentNotesPlugin;
-	private refreshTimeout: NodeJS.Timeout | null = null;
+	private refreshTimeout: number | null = null;
 	private lastActiveFile: string | null = null;
 	private firstLineCache: Map<string, { line: string, timestamp: number }> = new Map();
 	private thumbnailCache: Map<string, { url: string | null, timestamp: number }> = new Map();
@@ -651,7 +651,7 @@ class RecentNotesView extends ItemView {
 		if (files.length === 0) return;
 
 		// Try to find current file index based on focused element first
-		const focusedElement = document.activeElement;
+		const focusedElement = this.containerEl.doc.activeElement;
 		const focusedFilePath = focusedElement?.closest('.recent-note-item')?.getAttribute('data-path');
 		
 		let currentIndex = -1;
@@ -693,7 +693,7 @@ class RecentNotesView extends ItemView {
 		if (files.length === 0) return;
 
 		// Try to find current file index based on focused element first
-		const focusedElement = document.activeElement;
+		const focusedElement = this.containerEl.doc.activeElement;
 		const focusedFilePath = focusedElement?.closest('.recent-note-item')?.getAttribute('data-path');
 		
 		let currentIndex = -1;
@@ -733,7 +733,7 @@ class RecentNotesView extends ItemView {
 	// Keyboard navigation moves the selection through the list, so the list follows it.
 	private openFileFromKeyboardNavigation(file: TFile): void {
 		this.pathToRevealAfterRefresh = file.path;
-		this.openFile(file, true);
+		void this.openFile(file, true);
 	}
 
 	public async moveToStart(): Promise<void> {
@@ -743,7 +743,7 @@ class RecentNotesView extends ItemView {
 		
 		// Also scroll to the very top to show the section header
 		// Using a small timeout to ensure it happens after openFile's own scrolling
-		setTimeout(() => {
+		window.setTimeout(() => {
 			const container = this.containerEl.children[1];
 			if (container) {
 				container.scrollTo({ top: 0, behavior: 'smooth' });
@@ -803,7 +803,7 @@ class RecentNotesView extends ItemView {
 			await leaf.openFile(file, { active: !keepFocus });
 			
 			if (file.extension !== 'md') {
-				setTimeout(() => {
+				window.setTimeout(() => {
 					this.debouncedRefresh();
 				}, 50);
 			}
@@ -837,12 +837,12 @@ class RecentNotesView extends ItemView {
 	}
 
 	private debouncedRefresh = () => {
-		if (this.refreshTimeout) {
-			clearTimeout(this.refreshTimeout);
+		if (this.refreshTimeout !== null) {
+			window.clearTimeout(this.refreshTimeout);
 		}
-		this.refreshTimeout = setTimeout(() => {
-			this.refreshView();
+		this.refreshTimeout = window.setTimeout(() => {
 			this.refreshTimeout = null;
+			void this.refreshView();
 		}, 20);
 	};
 
@@ -1162,14 +1162,13 @@ class RecentNotesView extends ItemView {
 
 		const refreshId = ++this.currentRefreshId;
 		const scrollTop = container.scrollTop;
-		const focusedElement = document.activeElement;
+		const focusedElement = this.containerEl.doc.activeElement;
 		const focusedFilePath = focusedElement?.closest('.recent-note-item')?.getAttribute('data-path');
 		const oldActiveFilePath = this.lastActiveFile;
 		
 		container.empty();
 		
-		// Apply density setting to body
-		document.body.setAttribute('data-recent-notes-density', this.plugin.settings.density);
+		this.containerEl.setAttribute('data-recent-notes-density', this.plugin.settings.density);
 		
 		// Get all files that match our filter criteria
 		const allMatchingFiles = this.app.vault.getFiles()
@@ -1206,7 +1205,7 @@ class RecentNotesView extends ItemView {
 			pinnedHeader.createSpan({ text: this.plugin.translate('pinned') });
 			
 			for (const file of pinnedFiles) {
-				const fileContainer = container.createEl('div', { 
+				const fileContainer = container.createDiv({ 
 					cls: `recent-note-item ${activeFilePath === file.path ? 'is-active' : ''}`,
 					attr: { 'data-path': file.path }
 				});
@@ -1215,7 +1214,7 @@ class RecentNotesView extends ItemView {
 				fileContainer.setAttribute('data-thumbnails-enabled', this.plugin.settings.showThumbnail.toString());
 				fileContainer.tabIndex = 0;
 
-				const itemWrapper = fileContainer.createEl('div', {
+				const itemWrapper = fileContainer.createDiv({
 					cls: 'recent-note-item-wrapper'
 				});
 
@@ -1250,7 +1249,7 @@ class RecentNotesView extends ItemView {
 			const thumbnail = await this.getThumbnail(file);
 			if (this.currentRefreshId !== refreshId) return;
 			
-			const thumbnailContainer = itemWrapper.createEl('div', {
+			const thumbnailContainer = itemWrapper.createDiv({
 				cls: 'recent-note-thumbnail-container'
 			});
 
@@ -1266,26 +1265,26 @@ class RecentNotesView extends ItemView {
 			}
 		}
 
-				const contentContainer = itemWrapper.createEl('div', {
+				const contentContainer = itemWrapper.createDiv({
 					cls: 'recent-note-content'
 				});
 
 			// Handle compact mode differently
 			if (isCompact) {
 				// Create a header container for title
-				const headerContainer = contentContainer.createEl('div', {
+				const headerContainer = contentContainer.createDiv({
 					cls: 'recent-note-header'
 				});
 				
 				// Add title to the header
-				headerContainer.createEl('div', { 
+				headerContainer.createDiv({ 
 					text: this.getFileDisplayName(file),
 					cls: 'recent-note-title'
 				});
 				
 				// Add date to the right of title in compact mode
 				if (showTime) {
-					headerContainer.createEl('div', {
+					headerContainer.createDiv({
 						text: dateText,
 						cls: 'recent-note-date-compact'
 					});
@@ -1293,7 +1292,7 @@ class RecentNotesView extends ItemView {
 
 				// Show folder name if enabled
 				if (this.plugin.settings.showFolderName && file.parent && file.parent.path !== '/') {
-					const folderEl = contentContainer.createEl('div', {
+					const folderEl = contentContainer.createDiv({
 						cls: 'recent-note-folder'
 					});
 					const folderIcon = folderEl.createSpan({ cls: 'recent-note-folder-icon' });
@@ -1305,12 +1304,12 @@ class RecentNotesView extends ItemView {
 				if (this.plugin.settings.previewLines > 0) {
 						const hasMultipleLines = this.plugin.settings.previewLines > 1;
 						const firstLine = await this.getFirstLineOfFile(file);
-						const previewContainer = contentContainer.createEl('div', {
+						const previewContainer = contentContainer.createDiv({
 							cls: `recent-note-preview ${hasMultipleLines ? 'has-multiple-lines' : ''}`
 						});
 
 						firstLine.split('\n').forEach(line => {
-							previewContainer.createEl('div', {
+							previewContainer.createDiv({
 								text: line,
 								cls: 'recent-note-preview-line'
 							});
@@ -1318,14 +1317,14 @@ class RecentNotesView extends ItemView {
 					}
 				} else {
 					// Original behavior for comfortable mode
-					const titleEl = contentContainer.createEl('div', {
+					contentContainer.createDiv({
 						text: this.getFileDisplayName(file),
 						cls: 'recent-note-title'
 					});
 
 					// Show folder name if enabled
 					if (this.plugin.settings.showFolderName && file.parent && file.parent.path !== '/') {
-						const folderEl = fileContainer.createEl('div', {
+						const folderEl = fileContainer.createDiv({
 							cls: 'recent-note-folder'
 						});
 						const folderIcon = folderEl.createSpan({ cls: 'recent-note-folder-icon' });
@@ -1334,7 +1333,7 @@ class RecentNotesView extends ItemView {
 					}
 
 					const hasMultipleLines = this.plugin.settings.previewLines > 1;
-				const infoContainer = contentContainer.createEl('div', {
+				const infoContainer = contentContainer.createDiv({
 						cls: `recent-note-info ${hasMultipleLines ? 'has-multiple-lines' : ''}`
 					});
 
@@ -1343,12 +1342,12 @@ class RecentNotesView extends ItemView {
 						const firstLine = await this.getFirstLineOfFile(file);
 						if (this.currentRefreshId !== refreshId) return;
 						
-						const previewContainer = infoContainer.createEl('div', {
+						const previewContainer = infoContainer.createDiv({
 							cls: `recent-note-preview ${hasMultipleLines ? 'has-multiple-lines' : ''}`
 						});
 
 						firstLine.split('\n').forEach(line => {
-							previewContainer.createEl('div', {
+							previewContainer.createDiv({
 								text: line,
 								cls: 'recent-note-preview-line'
 							});
@@ -1357,7 +1356,7 @@ class RecentNotesView extends ItemView {
 
 					// Only show date if showTime is enabled
 					if (showTime) {
-						const dateEl = infoContainer.createEl('span', {
+						infoContainer.createSpan({
 							text: dateText,
 							cls: this.plugin.settings.previewLines > 0 && hasMultipleLines ? 'recent-note-date recent-note-date-below' : 'recent-note-date'
 						});
@@ -1379,7 +1378,7 @@ class RecentNotesView extends ItemView {
 				container.createEl('h6', { text: section });
 			}
 
-			const fileContainer = container.createEl('div', { 
+			const fileContainer = container.createDiv({ 
 				cls: `recent-note-item ${activeFilePath === file.path ? 'is-active' : ''}`,
 				attr: { 'data-path': file.path }
 			});
@@ -1388,7 +1387,7 @@ class RecentNotesView extends ItemView {
 			fileContainer.setAttribute('data-thumbnails-enabled', this.plugin.settings.showThumbnail.toString());
 			fileContainer.tabIndex = 0;
 
-			const itemWrapper = fileContainer.createEl('div', {
+			const itemWrapper = fileContainer.createDiv({
 				cls: 'recent-note-item-wrapper'
 			});
 
@@ -1423,7 +1422,7 @@ class RecentNotesView extends ItemView {
 				const thumbnail = await this.getThumbnail(file);
 				if (this.currentRefreshId !== refreshId) return;
 				
-				const thumbnailContainer = itemWrapper.createEl('div', {
+				const thumbnailContainer = itemWrapper.createDiv({
 					cls: 'recent-note-thumbnail-container'
 				});
 
@@ -1439,26 +1438,26 @@ class RecentNotesView extends ItemView {
 				}
 			}
 
-			const contentContainer = itemWrapper.createEl('div', {
+			const contentContainer = itemWrapper.createDiv({
 				cls: 'recent-note-content'
 			});
 
 			// Handle compact mode differently
 			if (isCompact) {
 				// Create a header container for title
-				const headerContainer = contentContainer.createEl('div', {
+				const headerContainer = contentContainer.createDiv({
 					cls: 'recent-note-header'
 				});
 
 				// Add title to the header
-				headerContainer.createEl('div', {
+				headerContainer.createDiv({
 					text: this.getFileDisplayName(file),
 					cls: 'recent-note-title'
 				});
 				
 				// Add date to the header in compact mode
 				if (showTime) {
-					headerContainer.createEl('div', {
+					headerContainer.createDiv({
 						text: dateText,
 						cls: 'recent-note-date-compact'
 					});
@@ -1466,7 +1465,7 @@ class RecentNotesView extends ItemView {
 
 				// Show folder name if enabled
 				if (this.plugin.settings.showFolderName && file.parent && file.parent.path !== '/') {
-					const folderEl = contentContainer.createEl('div', {
+					const folderEl = contentContainer.createDiv({
 						cls: 'recent-note-folder'
 					});
 					const folderIcon = folderEl.createSpan({ cls: 'recent-note-folder-icon' });
@@ -1480,12 +1479,12 @@ class RecentNotesView extends ItemView {
 					const firstLine = await this.getFirstLineOfFile(file);
 					if (this.currentRefreshId !== refreshId) return;
 					
-					const previewContainer = contentContainer.createEl('div', {
+					const previewContainer = contentContainer.createDiv({
 						cls: `recent-note-preview ${hasMultipleLines ? 'has-multiple-lines' : ''}`
 					});
 
 					firstLine.split('\n').forEach(line => {
-						previewContainer.createEl('div', {
+						previewContainer.createDiv({
 							text: line,
 							cls: 'recent-note-preview-line'
 						});
@@ -1493,14 +1492,14 @@ class RecentNotesView extends ItemView {
 				}
 			} else {
 				// Original behavior for comfortable mode
-				const titleEl = contentContainer.createEl('div', {
+				contentContainer.createDiv({
 					text: this.getFileDisplayName(file),
 					cls: 'recent-note-title'
 				});
 
 				// Show folder name if enabled
 				if (this.plugin.settings.showFolderName && file.parent && file.parent.path !== '/') {
-					const folderEl = contentContainer.createEl('div', {
+					const folderEl = contentContainer.createDiv({
 						cls: 'recent-note-folder'
 					});
 					const folderIcon = folderEl.createSpan({ cls: 'recent-note-folder-icon' });
@@ -1509,7 +1508,7 @@ class RecentNotesView extends ItemView {
 				}
 
 				const hasMultipleLines = this.plugin.settings.previewLines > 1;
-				const infoContainer = contentContainer.createEl('div', {
+				const infoContainer = contentContainer.createDiv({
 					cls: `recent-note-info ${hasMultipleLines ? 'has-multiple-lines' : ''}`
 				});
 
@@ -1518,12 +1517,12 @@ class RecentNotesView extends ItemView {
 					const firstLine = await this.getFirstLineOfFile(file);
 					if (this.currentRefreshId !== refreshId) return;
 					
-					const previewContainer = infoContainer.createEl('div', {
+					const previewContainer = infoContainer.createDiv({
 						cls: `recent-note-preview ${hasMultipleLines ? 'has-multiple-lines' : ''}`
 					});
 
 					firstLine.split('\n').forEach(line => {
-						previewContainer.createEl('div', {
+						previewContainer.createDiv({
 							text: line,
 							cls: 'recent-note-preview-line'
 						});
@@ -1532,7 +1531,7 @@ class RecentNotesView extends ItemView {
 
 				// Only show date if showTime is enabled
 				if (showTime) {
-					const dateEl = infoContainer.createEl('span', {
+					infoContainer.createSpan({
 						text: dateText,
 						cls: this.plugin.settings.previewLines > 0 && hasMultipleLines ? 'recent-note-date recent-note-date-below' : 'recent-note-date'
 					});
@@ -1563,7 +1562,7 @@ class RecentNotesView extends ItemView {
 			if (itemToFocus) {
 				itemToFocus.focus({ preventScroll: true });
 			}
-		} else if (activeFilePath && this.containerEl.contains(document.activeElement)) {
+		} else if (activeFilePath && this.containerEl.contains(this.containerEl.doc.activeElement)) {
 			// If no specific item was focused but the view had focus, focus the active note
 			const itemToFocus = container.querySelector(`.recent-note-item[data-path="${activeFilePath.replace(/"/g, '\\"')}"]`) as HTMLElement;
 			if (itemToFocus) {
@@ -1612,7 +1611,7 @@ class RecentNotesView extends ItemView {
 			window.addEventListener('contextmenu', preventContextHandler, true);
 			
 			// Set timeout to remove them after 1 second
-			setTimeout(() => {
+			window.setTimeout(() => {
 				window.removeEventListener('click', preventClickHandler, true);
 				window.removeEventListener('contextmenu', preventContextHandler, true);
 			}, 1000);
@@ -1652,7 +1651,7 @@ class RecentNotesView extends ItemView {
 		});
 		
 		// Touch end handler for mobile devices
-		fileContainer.addEventListener('touchend', async (event: TouchEvent) => {
+		fileContainer.addEventListener('touchend', (event: TouchEvent) => {
 			// Don't do anything if we recently opened a file
 			if (Date.now() - lastTapTime < 1000) {
 				return;
@@ -1670,11 +1669,12 @@ class RecentNotesView extends ItemView {
 				event.preventDefault();
 				event.stopPropagation();
 				
-				await this.openFile(file);
-				lastTapTime = Date.now(); // Record when we opened the file
-				
-				// Block all clicks and context menus temporarily
-				blockEventsTemporarily();
+				void this.openFile(file).then(() => {
+					lastTapTime = Date.now(); // Record when we opened the file
+					
+					// Block all clicks and context menus temporarily
+					blockEventsTemporarily();
+				});
 			} else {
 				// This was a long press, show context menu
 				event.preventDefault();
@@ -1709,7 +1709,7 @@ class RecentNotesView extends ItemView {
 								this.plugin.settings.pinnedNotes.push(file.path);
 							}
 							await this.plugin.saveSettings();
-							this.refreshView();
+							await this.refreshView();
 						});
 				});
 				
@@ -1724,7 +1724,7 @@ class RecentNotesView extends ItemView {
 							
 							const modal = new DeleteModal(this.app, file.path, async () => {
 								await this.app.fileManager.trashFile(file);
-								this.refreshView();
+								await this.refreshView();
 							});
 							modal.open();
 						});
@@ -1739,7 +1739,7 @@ class RecentNotesView extends ItemView {
 		});
 
 		// Add mousedown for desktop devices
-		fileContainer.addEventListener('mousedown', async (event: MouseEvent) => {
+		fileContainer.addEventListener('mousedown', (event: MouseEvent) => {
 			// Skip on touch devices - we'll handle with touch events
 			if (isTouchDevice) return;
 			
@@ -1750,17 +1750,17 @@ class RecentNotesView extends ItemView {
 
 			// Middle mouse button click or Ctrl/Meta key pressed to open in new tab
 			const openInNewTab = event.button === 1 || event.metaKey || event.ctrlKey;
-			await this.openFile(file, false, openInNewTab);
+			void this.openFile(file, false, openInNewTab);
 		});
 
 		// Add keydown listener for accessibility
-		fileContainer.addEventListener('keydown', async (event: KeyboardEvent) => {
+		fileContainer.addEventListener('keydown', (event: KeyboardEvent) => {
 			if (event.key === 'Enter') {
 				event.preventDefault();
 				event.stopPropagation();
 
 				const openInNewTab = event.metaKey || event.ctrlKey;
-				await this.openFile(file, false, openInNewTab);
+				void this.openFile(file, false, openInNewTab);
 			}
 			// } else if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home'].includes(event.key)) {
 			// 	// If any modifier is pressed, let it bubble to Obsidian's command/hotkey system
@@ -1849,7 +1849,7 @@ class RecentNotesView extends ItemView {
 							this.plugin.settings.pinnedNotes.push(file.path);
 						}
 						await this.plugin.saveSettings();
-						this.refreshView();
+						await this.refreshView();
 					});
 			});
 
@@ -1864,7 +1864,7 @@ class RecentNotesView extends ItemView {
 						
 						const modal = new DeleteModal(this.app, file.path, async () => {
 							await this.app.fileManager.trashFile(file);
-							this.refreshView();
+							await this.refreshView();
 						});
 						modal.open();
 					});
@@ -1882,8 +1882,7 @@ class RecentNotesView extends ItemView {
 		// Clear old cache entries periodically
 		this.registerInterval(window.setInterval(() => this.clearOldCache(), this.CACHE_DURATION));
 		
-		// Apply density setting to body
-		document.body.setAttribute('data-recent-notes-density', this.plugin.settings.density);
+		this.containerEl.setAttribute('data-recent-notes-density', this.plugin.settings.density);
 		
 		await this.refreshView();
 		
@@ -1951,12 +1950,11 @@ class RecentNotesView extends ItemView {
 	}
 
 	async onClose() {
-		if (this.refreshTimeout) {
-			clearTimeout(this.refreshTimeout);
+		if (this.refreshTimeout !== null) {
+			window.clearTimeout(this.refreshTimeout);
+			this.refreshTimeout = null;
 		}
-		
-		// Remove density setting from body when view is closed
-		document.body.removeAttribute('data-recent-notes-density');
+
 	}
 
 	private getFileDisplayName(file: TFile): string {
@@ -2004,7 +2002,7 @@ class DeleteModal extends Modal {
 	constructor(
 		app: App,
 		private readonly filename: string,
-		private readonly onConfirm: () => void
+		private readonly onConfirm: () => Promise<void>
 	) {
 		super(app);
 	}
@@ -2022,7 +2020,7 @@ class DeleteModal extends Modal {
 			text: translateGlobal(this.app, 'delete'),
 		});
 		deleteButton.addEventListener("click", () => {
-			this.onConfirm();
+			void this.onConfirm();
 			this.close();
 		});
 
@@ -2042,113 +2040,59 @@ class DeleteModal extends Modal {
 
 export default class RecentNotesPlugin extends Plugin {
 	settings: RecentNotesSettings;
-	view: RecentNotesView;
+
+	// Look up the view each time, so the plugin keeps no reference to a closed view.
+	get view(): RecentNotesView | null {
+		const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_RECENT_NOTES)[0];
+		return leaf?.view instanceof RecentNotesView ? leaf.view : null;
+	}
 
 	async onload() {
 		await this.loadSettings();
 
 		this.registerView(
 			VIEW_TYPE_RECENT_NOTES,
-			(leaf) => (this.view = new RecentNotesView(leaf, this))
+			(leaf) => new RecentNotesView(leaf, this)
 		);
 
 		// Trigger Style Settings plugin to parse our settings
 		this.app.workspace.trigger('parse-style-settings');
 
 		this.addRibbonIcon('clock-10', this.translate('recentNotes'), () => {
-			this.activateView();
+			void this.activateView();
 		});
 
 		this.addCommand({
 			id: 'show-recent-notes',
 			name: this.translate('open'),
 			callback: () => {
-				this.activateView();
+				void this.activateView();
 			},
 		});
 
-		this.addCommand({
-			id: 'move-to-previous-recent-note',
-			name: this.translate('moveToPrevious'),
-			checkCallback: (checking: boolean) => {
-				if (this.isViewVisible()) {
-					if (!checking) {
-						this.view.moveToAdjacentNote('up');
-					}
-					return true;
-				}
-				return false;
-			},
-			hotkeys: [{ modifiers: ['Mod'], key: 'ArrowUp' }]
-		});
-
-		this.addCommand({
-			id: 'move-to-next-recent-note',
-			name: this.translate('moveToNext'),
-			checkCallback: (checking: boolean) => {
-				if (this.isViewVisible()) {
-					if (!checking) {
-						this.view.moveToAdjacentNote('down');
-					}
-					return true;
-				}
-				return false;
-			},
-			hotkeys: [{ modifiers: ['Mod'], key: 'ArrowDown' }]
-		});
-
-		this.addCommand({
-			id: 'move-to-previous-page-recent-note',
-			name: this.translate('moveToPreviousPage'),
-			checkCallback: (checking: boolean) => {
-				if (this.isViewVisible()) {
-					if (!checking) {
-						this.view.moveToAdjacentNotePage('up');
-					}
-					return true;
-				}
-				return false;
-			},
-			hotkeys: [{ modifiers: ['Mod'], key: 'PageUp' }]
-		});
-
-		this.addCommand({
-			id: 'move-to-next-page-recent-note',
-			name: this.translate('moveToNextPage'),
-			checkCallback: (checking: boolean) => {
-				if (this.isViewVisible()) {
-					if (!checking) {
-						this.view.moveToAdjacentNotePage('down');
-					}
-					return true;
-				}
-				return false;
-			},
-			hotkeys: [{ modifiers: ['Mod'], key: 'PageDown' }]
-		});
-
-		this.addCommand({
-			id: 'move-to-start-recent-note',
-			name: this.translate('moveToStart'),
-			checkCallback: (checking: boolean) => {
-				if (this.isViewVisible()) {
-					if (!checking) {
-						this.view.moveToStart();
-					}
-					return true;
-				}
-				return false;
-			},
-			hotkeys: [{ modifiers: ['Mod'], key: 'Home' }]
-		});
-
+		// No default hotkeys: they can conflict with editor shortcuts (for example Ctrl+Home).
+		// Users can assign hotkeys to these commands in Settings > Hotkeys.
+		this.addViewCommand('move-to-previous-recent-note', 'moveToPrevious', view => view.moveToAdjacentNote('up'));
+		this.addViewCommand('move-to-next-recent-note', 'moveToNext', view => view.moveToAdjacentNote('down'));
+		this.addViewCommand('move-to-previous-page-recent-note', 'moveToPreviousPage', view => view.moveToAdjacentNotePage('up'));
+		this.addViewCommand('move-to-next-page-recent-note', 'moveToNextPage', view => view.moveToAdjacentNotePage('down'));
+		this.addViewCommand('move-to-start-recent-note', 'moveToStart', view => { void view.moveToStart(); });
 
 		this.addSettingTab(new RecentNotesSettingTab(this.app, this));
 	}
 
-	isViewVisible(): boolean {
-		const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE_RECENT_NOTES)[0];
-		return !!leaf && leaf.view.containerEl.isShown();
+	// Register a command that is available only while the Recent Notes view is visible.
+	private addViewCommand(id: string, nameKey: string, run: (view: RecentNotesView) => void) {
+		this.addCommand({
+			id,
+			name: this.translate(nameKey),
+			checkCallback: (checking: boolean) => {
+				const view = this.view;
+				if (!view || !view.containerEl.isShown()) return false;
+				if (!checking) run(view);
+				return true;
+			},
+		});
 	}
 
 	async activateView() {
@@ -2173,7 +2117,7 @@ export default class RecentNotesPlugin extends Plugin {
 			const activeFile = this.app.workspace.getActiveFile();
 			
 			// Focus the active item in the list and the note itself
-			setTimeout(() => {
+			window.setTimeout(() => {
 				const activeItem = leaf?.view.containerEl.querySelector('.recent-note-item.is-active') as HTMLElement;
 				if (activeItem) {
 					// We focus the list item first
@@ -2183,7 +2127,7 @@ export default class RecentNotesPlugin extends Plugin {
 					// as requested by the user. This ensures correct navigation state.
 					if (activeFile && activeFile.path === activeItem.getAttribute('data-path')) {
 						if (leaf?.view instanceof RecentNotesView) {
-							leaf.view.openFile(activeFile, false);
+							void leaf.view.openFile(activeFile, false);
 						}
 					}
 				}
@@ -2319,11 +2263,12 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('pageStepSize'))
-			.setDesc(this.plugin.translate('pageStepSizeDesc'))
+			.setDesc(this.plugin.translate('pageStepSizeDesc')
+				.replace('{previous}', this.plugin.translate('moveToPreviousPage'))
+				.replace('{next}', this.plugin.translate('moveToNextPage')))
 			.addSlider(slider => slider
 				.setLimits(1, 50, 1)
 				.setValue(this.plugin.settings.pageStepSize)
-				.setDynamicTooltip()
 				.onChange(async (value) => {
 					this.plugin.settings.pageStepSize = value;
 					await this.plugin.saveSettings();
@@ -2394,11 +2339,10 @@ class RecentNotesSettingTab extends PluginSettingTab {
 					}
 				}));
 
-		containerEl.createEl('h3', { text: this.plugin.translate('fileTypes') });
+		new Setting(containerEl).setName(this.plugin.translate('fileTypes')).setHeading();
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showMarkdown'))
-			.setDesc(this.plugin.translate('showMarkdownDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showMarkdownFiles)
 				.onChange(async (value) => {
@@ -2411,7 +2355,6 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showImages'))
-			.setDesc(this.plugin.translate('showImagesDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showImageFiles)
 				.onChange(async (value) => {
@@ -2424,7 +2367,6 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showPDF'))
-			.setDesc(this.plugin.translate('showPDFDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showPDFFiles)
 				.onChange(async (value) => {
@@ -2437,7 +2379,6 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showAudio'))
-			.setDesc(this.plugin.translate('showAudioDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showAudioFiles)
 				.onChange(async (value) => {
@@ -2450,7 +2391,6 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showVideo'))
-			.setDesc(this.plugin.translate('showVideoDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showVideoFiles)
 				.onChange(async (value) => {
@@ -2463,7 +2403,6 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showCanvas'))
-			.setDesc(this.plugin.translate('showCanvasDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showCanvasFiles)
 				.onChange(async (value) => {
@@ -2476,7 +2415,6 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showCSV'))
-			.setDesc(this.plugin.translate('showCSVDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showCSVFiles)
 				.onChange(async (value) => {
@@ -2489,7 +2427,6 @@ class RecentNotesSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showBase'))
-			.setDesc(this.plugin.translate('showBaseDesc'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.showBaseFiles)
 				.onChange(async (value) => {
@@ -2500,7 +2437,7 @@ class RecentNotesSettingTab extends PluginSettingTab {
 					}
 				}));
 
-		containerEl.createEl('h3', { text: this.plugin.translate('thumbnails') });
+		new Setting(containerEl).setName(this.plugin.translate('thumbnails')).setHeading();
 
 		new Setting(containerEl)
 			.setName(this.plugin.translate('showThumbnail'))
